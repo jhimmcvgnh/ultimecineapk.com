@@ -334,7 +334,7 @@
     <string name="collections_pinned">Закачени</string>
     <string name="collections_tab_all">Всички</string>
     <string name="collections_your_collections">Вашите колекции</string>
-    <string name="compose_about_made_with">Направено с ❤️ от Tapframe и приятели</string>
+    <string name="compose_about_made_with">Направено с ❤️ от Jimdev</string>
     <string name="compose_about_version_format">Версия %1$s (%2$s)</string>
     <string name="compose_action_off">Изкл.</string>
     <string name="compose_action_on">Вкл.</string>
@@ -614,9 +614,9 @@
     <string name="settings_licenses_attributions_section_app">ЛИЦЕНЗ НА ПРИЛОЖЕНИЕТО</string>
     <string name="settings_licenses_attributions_section_data">ДАННИ И УСЛУГИ</string>
     <string name="settings_licenses_attributions_section_playback">ЛИЦЕНЗ ЗА ВЪЗПРОИЗВЕЖДАНЕ</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_nuvio_body">Изходният код и условията на лиценза са достъпни в хранилището на проекта.</string>
-    <string name="settings_licenses_attributions_nuvio_license">Лицензиран под GNU General Public License v3.0.</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">Cine Ultimate използва TMDB API за метаданни на филми и телевизия, изображения, трейлъри, актьорски състав, продукционни детайли, колекции и препоръки. Този продукт използва TMDB API, но не е одобрен или сертифициран от TMDB.</string>
     <string name="settings_licenses_attributions_imdb_title">IMDb нетърговски набори от данни</string>

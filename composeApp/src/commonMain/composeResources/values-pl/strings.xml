@@ -291,7 +291,7 @@
     <string name="collections_pinned">Przypięte</string>
     <string name="collections_tab_all">Wszystko</string>
     <string name="collections_your_collections">Twoje kolekcje</string>
-    <string name="compose_about_made_with">Stworzone z ❤️ przez Tapframe i przyjaciół</string>
+    <string name="compose_about_made_with">Stworzone z ❤️ przez Jimdev</string>
     <string name="compose_about_version_format">Wersja %1$s (%2$s)</string>
     <string name="compose_action_off">Wył.</string>
     <string name="compose_action_on">Wł.</string>
@@ -436,9 +436,9 @@
     <string name="settings_licenses_attributions_section_app">LICENCJA APLIKACJI</string>
     <string name="settings_licenses_attributions_section_data">DANE I USŁUGI</string>
     <string name="settings_licenses_attributions_section_playback">LICENCJA ODTWARZANIA</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_nuvio_body">Kod źródłowy i warunki licencji są dostępne w repozytorium projektu.</string>
-    <string name="settings_licenses_attributions_nuvio_license">Licencjonowany na podstawie GNU General Public License v3.0.</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">Cine Ultimate korzysta z API TMDB do metadanych filmów i seriali, grafik, zwiastunów, obsady, szczegółów produkcji, kolekcji i rekomendacji. Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB.</string>
     <string name="settings_licenses_attributions_imdb_title">Niekomercyjne zbiory danych IMDb</string>

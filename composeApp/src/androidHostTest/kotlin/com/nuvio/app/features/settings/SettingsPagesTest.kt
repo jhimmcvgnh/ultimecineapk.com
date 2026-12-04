@@ -246,4 +246,19 @@ class SettingsPagesTest {
             assertTrue(entries.any { it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackVideo) })
         }
     }
+
+    @Test
+    fun aboutFooterShowsJimdevCreditsAndCopyright() {
+        compose.setContent {
+            NuvioTheme {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    settingsFooterContent(isTablet = false)
+                }
+            }
+        }
+        compose.onNodeWithText("Made with ❤️ by Jimdev").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Version 0.7.7 (159)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("© 2026 Jimdev. All rights reserved.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tapframe", substring = true, ignoreCase = true).assertDoesNotExist()
+    }
 }

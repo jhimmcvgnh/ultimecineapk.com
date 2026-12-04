@@ -337,7 +337,7 @@
     <string name="collections_pinned">مثبّتة</string>
     <string name="collections_tab_all">الكل</string>
     <string name="collections_your_collections">مجموعاتك</string>
-    <string name="compose_about_made_with">صنع بكل ❤️ بواسطة Tapframe والأصدقاء</string>
+    <string name="compose_about_made_with">صنع بكل ❤️ بواسطة Jimdev</string>
     <string name="compose_about_version_format">الإصدار %1$s (%2$s)</string>
     <string name="compose_action_off">معطل</string>
     <string name="compose_action_on">مفعل</string>
@@ -582,9 +582,9 @@
     <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="settings_licenses_attributions_haze_body">يُستخدم لتأثيرات تمويه الخلفية. من إنشاء Chris Banes.</string>
     <string name="settings_licenses_attributions_haze_license">مرخص بموجب رخصة Apache، الإصدار 2.0.</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_nuvio_body">يتوفر الكود المصدري وشروط الترخيص في مستودع المشروع.</string>
-    <string name="settings_licenses_attributions_nuvio_license">مرخّص بموجب رخصة GNU العامة الإصدار 3.0.</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">يستخدم Cine Ultimate واجهة TMDB API للبيانات الوصفية للأفلام والمسلسلات والصور والإعلانات وطاقم التمثيل وتفاصيل الإنتاج والمجموعات والتوصيات. يستخدم هذا المنتج واجهة TMDB API لكنه غير معتمد أو مصدّق من TMDB.</string>
     <string name="settings_licenses_attributions_imdb_title">مجموعات بيانات IMDb غير التجارية</string>

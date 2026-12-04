@@ -336,8 +336,9 @@
     <string name="collections_pinned">Fijado</string>
     <string name="collections_tab_all">Todo</string>
     <string name="collections_your_collections">Tus colecciones</string>
-    <string name="compose_about_made_with">Hecho con ❤️ por Tapframe y amigos</string>
+    <string name="compose_about_made_with">Hecho con ❤️ por Jimdev</string>
     <string name="compose_about_version_format">Versión %1$s (%2$s)</string>
+    <string name="compose_about_copyright">© 2026 Jimdev. Todos los derechos reservados.</string>
     <string name="compose_action_off">Desactivado</string>
     <string name="compose_action_on">Activado</string>
     <string name="compose_action_pause">Pausar</string>
@@ -581,9 +582,9 @@
     <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="settings_licenses_attributions_haze_body">Se utiliza para los efectos de desenfoque de fondo. Creado por Chris Banes.</string>
     <string name="settings_licenses_attributions_haze_license">Licenciado bajo la Licencia Apache, Versión 2.0.</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate móvil</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_nuvio_body">El código fuente y los términos de la licencia están disponibles en el repositorio del proyecto.</string>
-    <string name="settings_licenses_attributions_nuvio_license">Licenciado bajo la Licencia Pública General GNU v3.0.</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
     <string name="settings_licenses_attributions_tmdb_title">La base de datos de películas (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">Cine Ultimate utiliza la API TMDB para metadatos, ilustraciones, avances, reparto, detalles de producción, colecciones y recomendaciones de películas y TV. Este producto utiliza la API de TMDB pero no está respaldado ni certificado por TMDB.</string>
     <string name="settings_licenses_attributions_imdb_title">Conjuntos de datos no comerciales de IMDb</string>

@@ -308,7 +308,7 @@
     <string name="collections_pinned">Připnuté</string>
     <string name="collections_tab_all">Vše</string>
     <string name="collections_your_collections">Vaše sbírky</string>
-    <string name="compose_about_made_with">Vytvořeno s ❤️ od Tapframe a přátel</string>
+    <string name="compose_about_made_with">Vytvořeno s ❤️ od Jimdev</string>
     <string name="compose_about_version_format">Verze %1$s (%2$s)</string>
     <string name="compose_action_off">Vyp</string>
     <string name="compose_action_on">Zap</string>
@@ -470,9 +470,9 @@
     <string name="settings_licenses_attributions_section_app">LICENCE APLIKACE</string>
     <string name="settings_licenses_attributions_section_data">DATA &amp; SLUŽBY</string>
     <string name="settings_licenses_attributions_section_playback">LICENCE PŘEHRÁVÁNÍ</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_nuvio_body">Zdrojový kód a licenční podmínky jsou dostupné v repozitáři projektu.</string>
-    <string name="settings_licenses_attributions_nuvio_license">Licencováno pod GNU General Public License v3.0.</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">Cine Ultimate používá TMDB API pro metadata o filmech a TV pořadech, grafiku, trailery, herecké obsazení, produkční detaily, sbírky a doporučení. Tento produkt používá TMDB API, ale není schválen ani certifikován společností TMDB.</string>
     <string name="settings_licenses_attributions_imdb_title">IMDb Non-Commercial Datasets</string>

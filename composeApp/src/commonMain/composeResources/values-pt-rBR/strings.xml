@@ -336,8 +336,9 @@
     <string name="collections_pinned">Fixado</string>
     <string name="collections_tab_all">Todos</string>
     <string name="collections_your_collections">Suas Coleções</string>
-    <string name="compose_about_made_with">Feito com ❤️ por Tapframe e amigos</string>
+    <string name="compose_about_made_with">Feito com ❤️ por Jimdev</string>
     <string name="compose_about_version_format">Versão %1$s (%2$s)</string>
+    <string name="compose_about_copyright">© 2026 Jimdev. Todos os direitos reservados.</string>
     <string name="compose_action_off">Desativado</string>
     <string name="compose_action_on">Ativado</string>
     <string name="compose_action_pause">Pausar</string>
@@ -585,9 +586,9 @@
     <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="settings_licenses_attributions_haze_body">Usado para efeitos de desfoque de fundo. Criado por Chris Banes.</string>
     <string name="settings_licenses_attributions_haze_license">Licenciado sob a Licença Apache, Versão 2.0.</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
-    <string name="settings_licenses_attributions_nuvio_body">Código-fonte e termos de licença estão disponíveis no repositório do projeto.</string>
-    <string name="settings_licenses_attributions_nuvio_license">Licenciado sob a GNU General Public License v3.0.</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
+    <string name="settings_licenses_attributions_nuvio_body">Copyright © 2026 Jimdev. Todos os direitos reservados. Detalhes e atribuições do projeto estão disponíveis no repositório oficial.</string>
+    <string name="settings_licenses_attributions_nuvio_license">Copyright © 2026 Jimdev. Todos os direitos reservados.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">O Cine Ultimate usa a API do TMDB para metadados de filmes e séries, artes, trailers, elenco, detalhes de produção, coleções e recomendações. Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.</string>
     <string name="settings_licenses_attributions_imdb_title">Conjuntos de dados não comerciais do IMDb</string>

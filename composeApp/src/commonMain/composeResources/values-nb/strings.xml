@@ -493,7 +493,7 @@
     <string name="community_tab_supporters">Støttespillere</string>
     <string name="community_total_commits">%1$d totale commits</string>
     <string name="community_view_supporter_membership">Vis Supporter-medlemskap</string>
-    <string name="compose_about_made_with">Laget med ❤️ av Tapframe og venner</string>
+    <string name="compose_about_made_with">Laget med ❤️ av Jimdev</string>
     <string name="compose_about_version_format">Versjon %1$s (%2$s)</string>
     <string name="compose_action_off">Av</string>
     <string name="compose_action_on">På</string>
@@ -1598,8 +1598,8 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_licenses_attributions_mpvkit_license">Lisensiert under LGPL v3.0.</string>
     <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
     <string name="settings_licenses_attributions_nuvio_body">Kildekode og lisensvilkår finnes i prosjektets repository.</string>
-    <string name="settings_licenses_attributions_nuvio_license">Lisensiert under GNU General Public License v3.0.</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_premiumize_body">Cine Ultimate kobler til Premiumize for kontoautentisering, tilgang til skybibliotek, cachesjekker og skyavspillingsfunksjoner. Cine Ultimate er ikke tilknyttet eller godkjent av Premiumize.</string>
     <string name="settings_licenses_attributions_premiumize_title">Premiumize</string>
     <string name="settings_licenses_attributions_section_app">APP-LISENS</string>

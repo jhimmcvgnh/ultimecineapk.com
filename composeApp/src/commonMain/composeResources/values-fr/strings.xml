@@ -336,8 +336,9 @@
     <string name="collections_pinned">Épinglé</string>
     <string name="collections_tab_all">Tout</string>
     <string name="collections_your_collections">Vos collections</string>
-    <string name="compose_about_made_with">Fait avec ❤️ par Tapframe et ses amis</string>
+    <string name="compose_about_made_with">Fait avec ❤️ par Jimdev</string>
     <string name="compose_about_version_format">Version %1$s (%2$s)</string>
+    <string name="compose_about_copyright">© 2026 Jimdev. Tous droits réservés.</string>
     <string name="compose_action_off">Désactivé</string>
     <string name="compose_action_on">Activé</string>
     <string name="compose_action_pause">Pause</string>
@@ -581,9 +582,9 @@
     <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="settings_licenses_attributions_haze_body">Utilisé pour les effets de flou d’arrière-plan. Créé par Chris Banes.</string>
     <string name="settings_licenses_attributions_haze_license">Distribué sous la licence Apache, version 2.0.</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_nuvio_body">Le code source et les termes de la licence sont disponibles dans le dépôt du projet.</string>
-    <string name="settings_licenses_attributions_nuvio_license">Distribué sous la licence GNU General Public License v3.0.</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">Cine Ultimate utilise l’API TMDB pour les métadonnées des films et des séries, les visuels, les bandes-annonces, la distribution, les détails de production, les collections et les recommandations. Ce produit utilise l’API TMDB, mais n’est ni approuvé ni certifié par TMDB.</string>
     <string name="settings_licenses_attributions_imdb_title">Jeux de données non commerciaux d’IMDb</string>

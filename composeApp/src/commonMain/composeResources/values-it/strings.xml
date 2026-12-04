@@ -123,8 +123,9 @@
   <string name="collections_pinned">In primo piano</string>
   <string name="collections_tab_all">Tutto</string>
   <string name="collections_your_collections">Le tue collezioni</string>
-  <string name="compose_about_made_with">Fatto con ❤️ da Tapframe e amici</string>
+  <string name="compose_about_made_with">Fatto con ❤️ da Jimdev</string>
   <string name="compose_about_version_format">Versione %1$s (%2$s)</string>
+  <string name="compose_about_copyright">© 2026 Jimdev. Tutti i diritti riservati.</string>
   <string name="compose_action_off">Disattivato</string>
   <string name="compose_action_on">Attivato</string>
   <string name="compose_action_pause">Pausa</string>
@@ -1282,9 +1283,9 @@
   <string name="settings_licenses_attributions_section_app">LICENZA APP</string>
   <string name="settings_licenses_attributions_section_data">DATI E SERVIZI</string>
   <string name="settings_licenses_attributions_section_playback">LICENZA RIPRODUZIONE</string>
-  <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+  <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
   <string name="settings_licenses_attributions_nuvio_body">Il codice sorgente e i termini di licenza sono disponibili nel repository del progetto.</string>
-  <string name="settings_licenses_attributions_nuvio_license">Rilasciato sotto licenza GNU General Public License v3.0.</string>
+  <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
   <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
   <string name="settings_licenses_attributions_tmdb_body">Cine Ultimate utilizza l'API di TMDB per i metadati di film e serie TV, locandine, trailer, cast, dettagli di produzione, collezioni e consigli. Questo prodotto utilizza l'API di TMDB ma non è approvato o certificato da TMDB.</string>
   <string name="settings_licenses_attributions_imdb_title">Dataset non commerciali di IMDb</string>

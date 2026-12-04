@@ -308,7 +308,7 @@
     <string name="collections_pinned">ピン留め</string>
     <string name="collections_tab_all">すべて</string>
     <string name="collections_your_collections">マイコレクション</string>
-    <string name="compose_about_made_with">❤️ Tapframe とフレンズが制作</string>
+    <string name="compose_about_made_with">❤️ Jimdev が制作</string>
     <string name="compose_about_version_format">バージョン %1$s (%2$s)</string>
     <string name="compose_action_off">オフ</string>
     <string name="compose_action_on">オン</string>
@@ -470,9 +470,9 @@
     <string name="settings_licenses_attributions_section_app">アプリライセンス</string>
     <string name="settings_licenses_attributions_section_data">データとサービス</string>
     <string name="settings_licenses_attributions_section_playback">再生ライセンス</string>
-    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">Cine Ultimate — Jimdev</string>
     <string name="settings_licenses_attributions_nuvio_body">ソースコードとライセンス条件はプロジェクトリポジトリで確認できます。</string>
-    <string name="settings_licenses_attributions_nuvio_license">GNU General Public License v3.0のもとでライセンスされています。</string>
+    <string name="settings_licenses_attributions_nuvio_license">© 2026 Jimdev. All rights reserved.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_tmdb_body">Cine UltimateはTMDB APIを使用して、映画・TV番組のメタデータ、アートワーク、予告編、キャスト、制作詳細、コレクション、おすすめ作品を取得しています。本製品はTMDB APIを使用していますが、TMDBの公式承認・認定を受けたものではありません。</string>
     <string name="settings_licenses_attributions_imdb_title">IMDb非商用データセット</string>
