@@ -113,10 +113,14 @@ internal fun MercadoPagoPixInlineSection(
     var isApproved by remember { mutableStateOf(false) }
     var copiedFeedback by remember { mutableStateOf(false) }
 
+    val hasReferralDiscount = referralValidPrice != null
     val baseDisplayPrice = referralValidPrice ?: planInfo.formattedPrice
-    val effectivePayAmount = (if (referralValidPrice != null) planInfo.discountedAmount else planInfo.amount) +
-        (if (upsellSelected && planInfo.upsellEnabled) planInfo.upsellAmount else 0.0)
-    val priceLabel = if (upsellSelected && planInfo.upsellEnabled) {
+    val effectivePayAmount = if (hasReferralDiscount) {
+        planInfo.discountedAmount
+    } else {
+        planInfo.amount + (if (upsellSelected && planInfo.upsellEnabled) planInfo.upsellAmount else 0.0)
+    }
+    val priceLabel = if (upsellSelected && planInfo.upsellEnabled && !hasReferralDiscount) {
         com.nuvio.app.core.auth.formatBrl(effectivePayAmount)
     } else {
         baseDisplayPrice
@@ -309,7 +313,12 @@ internal fun MercadoPagoPixInlineSection(
                                         if (res.isSuccess) {
                                             val ok = res.getOrThrow()
                                             referralValidPrice = ok.formattedEffectiveAmount
-                                            referralInfo = "✓ 50% OFF (${ok.formattedEffectiveAmount}) + VIP liberado!"
+                                            if (planInfo.upsellEnabled) {
+                                                upsellSelected = true
+                                                referralInfo = "✓ 50% OFF (${ok.formattedEffectiveAmount}) + ${planInfo.upsellName ?: "VIP Extra"} GRÁTIS liberado!"
+                                            } else {
+                                                referralInfo = "✓ 50% OFF (${ok.formattedEffectiveAmount}) + VIP liberado!"
+                                            }
                                             errorMessage = null
                                         } else {
                                             referralValidPrice = null
@@ -336,30 +345,46 @@ internal fun MercadoPagoPixInlineSection(
                             )
                         }
                         if (planInfo.upsellEnabled && !planInfo.upsellName.isNullOrBlank()) {
+                            val isFreeUpsell = hasReferralDiscount
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF152248))
+                                    .background(if (isFreeUpsell) Color(0xFF102A24) else Color(0xFF152248))
                                     .border(
                                         1.dp,
-                                        if (upsellSelected) Color(0xFF38BDF8) else AuthFieldBorder,
+                                        when {
+                                            isFreeUpsell -> Color(0xFF22C55E)
+                                            upsellSelected -> Color(0xFF38BDF8)
+                                            else -> AuthFieldBorder
+                                        },
                                         RoundedCornerShape(10.dp),
                                     )
-                                    .clickable { upsellSelected = !upsellSelected }
+                                    .then(
+                                        if (isFreeUpsell) Modifier
+                                        else Modifier.clickable { upsellSelected = !upsellSelected },
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Checkbox(
-                                    checked = upsellSelected,
-                                    onCheckedChange = { upsellSelected = it },
-                                    colors = CheckboxDefaults.colors(checkedColor = Color(0xFF38BDF8)),
+                                    checked = isFreeUpsell || upsellSelected,
+                                    onCheckedChange = { if (!isFreeUpsell) upsellSelected = it },
+                                    enabled = !isFreeUpsell,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = if (isFreeUpsell) Color(0xFF22C55E) else Color(0xFF38BDF8),
+                                        disabledCheckedColor = Color(0xFF22C55E),
+                                    ),
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${planInfo.upsellName} (+ ${planInfo.formattedUpsellAmount ?: ""})",
-                                        color = Color.White,
+                                        text = if (isFreeUpsell) {
+                                            "${planInfo.upsellName} (🎁 BRINDE GRÁTIS COM INDICAÇÃO)"
+                                        } else {
+                                            "${planInfo.upsellName} (+ ${planInfo.formattedUpsellAmount ?: ""})"
+                                        },
+                                        color = if (isFreeUpsell) Color(0xFF86EFAC) else Color.White,
                                         fontSize = (12f * scale).sp,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -412,7 +437,7 @@ internal fun MercadoPagoPixInlineSection(
                                                 phone = cleanPhone,
                                                 referralCode = referralCode.trim().uppercase().takeIf { it.isNotBlank() },
                                                 deviceId = AuthStorage.loadDeviceFingerprint().takeIf { it.isNotBlank() },
-                                                upsellSelected = upsellSelected,
+                                                upsellSelected = hasReferralDiscount || upsellSelected,
                                             ),
                                         )
                                         val response = httpRequestRaw(

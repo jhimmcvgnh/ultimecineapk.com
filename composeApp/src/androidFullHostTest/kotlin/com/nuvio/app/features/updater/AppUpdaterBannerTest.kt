@@ -58,7 +58,7 @@ class AppUpdaterBannerTest {
         compose.onNodeWithText("Atualizar").assertIsDisplayed().performClick()
         assertEquals(1, downloadClicks)
 
-        compose.onNodeWithContentDescription("Notas da versão").performClick()
+        compose.onNodeWithContentDescription("Notas de lançamento").performClick()
         assertEquals(1, releaseNotesClicks)
 
         compose.onNodeWithContentDescription("Fechar").performClick()

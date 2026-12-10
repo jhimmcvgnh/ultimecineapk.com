@@ -71,7 +71,9 @@ class AppUpdaterController internal constructor(
                     downloadJob?.cancel()
                     _uiState.value.downloadedApkPath?.let(AppUpdaterPlatform::deleteDownloadedApk)
                     _uiState.value = AppUpdaterUiState(updateChannel = channel)
-                    checkForUpdates(force = true, showNoUpdateFeedback = false)
+                    if (!AppUpdaterPlatform.isDebugBuild) {
+                        checkForUpdates(force = true, showNoUpdateFeedback = false)
+                    }
                 }
             }
         }
