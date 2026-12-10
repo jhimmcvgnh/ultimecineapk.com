@@ -92,6 +92,13 @@ object AndroidAppUpdaterPlatform {
                 }
 
                 val body = response.body ?: error(runBlocking { getString(Res.string.updates_empty_download_body) })
+                val contentType = body.contentType()
+                if (contentType != null && contentType.type.equals("text", ignoreCase = true)) {
+                    val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(assetUrl))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(browserIntent)
+                    return@runCatching AppUpdaterController.WEB_BROWSER_OPENED_MARKER
+                }
                 val totalBytes = body.contentLength().takeIf { it > 0L }
                 body.byteStream().use { input ->
                     FileOutputStream(destination).use { output ->

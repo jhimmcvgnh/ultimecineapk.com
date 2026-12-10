@@ -52,6 +52,9 @@ class AppUpdaterController internal constructor(
     private val preferences: UpdatePreferences = UpdatePreferences.shared,
     private val fetchUpdate: suspend (UpdateChannel) -> Result<AppUpdate> = AppUpdaterRepository::getLatestChannelUpdate,
 ) {
+    internal companion object {
+        const val WEB_BROWSER_OPENED_MARKER = "__opened_in_browser__"
+    }
     private val _uiState = MutableStateFlow(AppUpdaterUiState(updateChannel = preferences.channel.value))
     val uiState: StateFlow<AppUpdaterUiState> = _uiState.asStateFlow()
 
@@ -246,15 +249,27 @@ class AppUpdaterController internal constructor(
             currentCoroutineContext().ensureActive()
             if (channel != preferences.channel.value) return@launch
             result.onSuccess { path ->
-                _uiState.update { state ->
-                    state.copy(
-                        isDownloading = false,
-                        downloadProgress = null,
-                        downloadedApkPath = path,
-                        errorMessage = null,
-                    )
+                if (path == WEB_BROWSER_OPENED_MARKER) {
+                    _uiState.update { state ->
+                        state.copy(
+                            isDownloading = false,
+                            downloadProgress = null,
+                            downloadedApkPath = null,
+                            showDialog = false,
+                            errorMessage = null,
+                        )
+                    }
+                } else {
+                    _uiState.update { state ->
+                        state.copy(
+                            isDownloading = false,
+                            downloadProgress = null,
+                            downloadedApkPath = path,
+                            errorMessage = null,
+                        )
+                    }
+                    installDownloadedUpdate()
                 }
-                installDownloadedUpdate()
             }.onFailure { error ->
                 _uiState.update { state ->
                     state.copy(
@@ -308,18 +323,18 @@ class AppUpdaterController internal constructor(
             updateChannel = preferences.channel.value,
             update = AppUpdate(
                 tag = "9.9.9",
-                title = "Nuvio 9.9.9",
+                title = "Cine Ultimate 9.9.9",
                 notes = """
-                    A local preview of the new update experience.
+                    Prévia visual do novo banner branco de atualização do Cine Ultimate.
 
-                    - The banner pushes the app content down.
-                    - Download progress fills the banner with the primary accent.
-                    - Release notes live behind the info button.
+                    - Banner branco no topo com alto contraste.
+                    - O progresso de download percorre o banner suavemente.
+                    - Notas da versão disponíveis no botão de informações.
                 """.trimIndent(),
                 releaseUrl = null,
-                assetName = "Nuvio-debug-preview.apk",
+                assetName = "cine-ultimate-9.9.9-universal.apk",
                 assetUrl = "debug://update-preview",
-                assetSizeBytes = 185L * 1024L * 1024L,
+                assetSizeBytes = 165L * 1024L * 1024L,
             ),
             isUpdateAvailable = true,
             showDialog = true,

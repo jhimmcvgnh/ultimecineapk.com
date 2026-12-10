@@ -41,33 +41,32 @@ internal object AppUpdaterRepository {
 
     suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
         val supportedAbis = AppUpdaterPlatform.getSupportedAbis()
-        val githubResult = fetchUpdateFromUrl(
-            url = "https://api.github.com/repos/jhimmcvgnh/ultimecineapk.com/${releasePath(channel)}",
-            headers = mapOf(
-                "Accept" to "application/vnd.github+json",
-                "User-Agent" to "NuvioMobile",
-            ),
-            channel = channel,
-            supportedAbis = supportedAbis,
-        )
-        if (githubResult.isSuccess) {
-            return@runCatching githubResult.getOrThrow()
-        }
-
-        val fallbackResult = fetchUpdateFromUrl(
+        val backendResult = fetchUpdateFromUrl(
             url = "${CineBackendConfig.baseUrl}/api/app/latest?channel=${channel.storedValue}",
             headers = mapOf("Accept" to "application/json"),
             channel = channel,
             supportedAbis = supportedAbis,
         )
-        fallbackResult.getOrElse { fallbackErr ->
-            if (fallbackErr is CancellationException) throw fallbackErr
-            val githubErr = githubResult.exceptionOrNull()
+        if (backendResult.isSuccess) {
+            return@runCatching backendResult.getOrThrow()
+        }
+
+        val githubResult = fetchUpdateFromUrl(
+            url = "https://api.github.com/repos/jhimmcvgnh/ultimecineapk.com/${releasePath(channel)}",
+            headers = mapOf(
+                "Accept" to "application/vnd.github+json",
+                "User-Agent" to "CineUltimate",
+            ),
+            channel = channel,
+            supportedAbis = supportedAbis,
+        )
+        githubResult.getOrElse { githubErr ->
             if (githubErr is CancellationException) throw githubErr
-            throw githubErr?.takeIf { it is NoChannelReleaseException }
-                ?: fallbackErr.takeIf { it is NoChannelReleaseException }
+            val backendErr = backendResult.exceptionOrNull()
+            if (backendErr is CancellationException) throw backendErr
+            throw githubErr.takeIf { it is NoChannelReleaseException }
+                ?: backendErr?.takeIf { it is NoChannelReleaseException }
                 ?: githubErr
-                ?: fallbackErr
         }
     }
 

@@ -22,12 +22,14 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -157,7 +160,7 @@ fun AppUpdaterHost(
 }
 
 @Composable
-private fun AppUpdateBanner(
+internal fun AppUpdateBanner(
     state: AppUpdaterUiState,
     update: AppUpdate,
     onDownload: () -> Unit,
@@ -176,11 +179,15 @@ private fun AppUpdateBanner(
         animationSpec = tween(durationMillis = 180),
         label = "updateBannerProgress",
     )
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val isWhiteTheme = MaterialTheme.appTheme == AppTheme.WHITE
+    // Banner de atualização na cor branca para destaque imediato no topo do app
+    val containerColor = Color.White
+    val primaryInk = Color(0xFF0F172A)
+    val secondaryInk = Color(0xFF475569)
+    val iconInk = Color(0xFF334155)
+    val errorInk = Color(0xFFDC2626)
     val progressBrush = MaterialTheme.themePalette.accentBrush()
-    val progressAlpha = if (isWhiteTheme) 0.18f else 1f
-    val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+    val progressAlpha = 0.16f
+    val dividerColor = Color(0xFFE2E8F0)
     val debugTestComplete = state.isDebugTest && !state.isDownloading && !state.isUpdateAvailable
     val subtitle = when {
         state.errorMessage != null -> state.errorMessage
@@ -229,7 +236,7 @@ private fun AppUpdateBanner(
             Icon(
                 imageVector = if (debugTestComplete) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = primaryInk,
                 modifier = Modifier.size(24.dp),
             )
 
@@ -240,20 +247,15 @@ private fun AppUpdateBanner(
                 Text(
                     text = updateLabel,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
+                    color = primaryInk,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = when {
-                        state.errorMessage != null -> MaterialTheme.colorScheme.error
-                        state.isDownloading && isWhiteTheme -> MaterialTheme.colorScheme.onSurface
-                        state.isDownloading -> MaterialTheme.colorScheme.onPrimary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = if (state.errorMessage != null) errorInk else secondaryInk,
                     maxLines = 2,
                 )
             }
@@ -266,7 +268,7 @@ private fun AppUpdateBanner(
                 Icon(
                     imageVector = Icons.Rounded.Info,
                     contentDescription = stringResource(Res.string.updates_release_notes),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = if (update.notes.isNotBlank()) iconInk else iconInk.copy(alpha = 0.4f),
                 )
             }
 
@@ -274,17 +276,25 @@ private fun AppUpdateBanner(
                 Button(
                     onClick = if (state.downloadedApkPath != null) onInstall else onDownload,
                     enabled = state.downloadedApkPath != null || state.isUpdateAvailable,
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.heightIn(min = 40.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primaryInk,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFF94A3B8),
+                        disabledContentColor = Color.White,
+                    ),
                 ) {
                     Text(
-                        if (state.downloadedApkPath != null) {
+                        text = if (state.downloadedApkPath != null) {
                             stringResource(Res.string.action_install)
                         } else if (state.errorMessage != null) {
                             stringResource(Res.string.action_retry)
                         } else {
                             stringResource(Res.string.action_update)
                         },
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
@@ -297,7 +307,7 @@ private fun AppUpdateBanner(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(Res.string.action_close),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = iconInk,
                     )
                 }
             }
