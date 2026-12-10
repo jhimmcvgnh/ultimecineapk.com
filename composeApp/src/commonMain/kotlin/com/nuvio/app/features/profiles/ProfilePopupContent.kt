@@ -28,6 +28,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.auth.AuthRepository
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -86,7 +88,9 @@ internal fun ProfilePopupContent(
     val panelAlignment = if (opensBelow) Alignment.TopCenter else Alignment.BottomCenter
     val dismissPopup by rememberUpdatedState(onDismissRequest)
     var panelBounds by remember { mutableStateOf(Rect.Zero) }
-    val items: List<NuvioProfile?> = if (profiles.size < MAX_PROFILES) profiles + listOf(null) else profiles
+    val hostSession by AuthRepository.hostSession.collectAsStateWithLifecycle()
+    val maxAllowedProfiles = allowedMaxProfiles(hostSession?.vipUnlocked == true, profiles.size)
+    val items: List<NuvioProfile?> = if (profiles.size < maxAllowedProfiles) profiles + listOf(null) else profiles
     BoxWithConstraints(modifier.widthIn(max = 336.dp)) {
         val availableWidth = (maxWidth - 32.dp).coerceAtLeast(0.dp)
         val preferredColumns = if (items.size == 4) 2 else items.size.coerceAtMost(3)

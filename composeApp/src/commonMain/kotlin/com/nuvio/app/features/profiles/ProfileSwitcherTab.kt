@@ -454,7 +454,11 @@ fun NativeProfileSwitcherPopup(
                                     )
                                 }
 
-                                if (profiles.size < MAX_PROFILES) {
+                                val maxAllowedProfiles = allowedMaxProfiles(
+                                    com.nuvio.app.core.auth.AuthRepository.hostSession.value?.vipUnlocked == true,
+                                    profiles.size,
+                                )
+                                if (profiles.size < maxAllowedProfiles) {
                                     PopupAddProfileBubble(
                                         delayMs = profiles.size * 50,
                                         onClick = {

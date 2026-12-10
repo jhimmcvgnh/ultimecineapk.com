@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.PlayerSettingsRepository
@@ -257,7 +258,7 @@ class SettingsPagesTest {
             }
         }
         compose.onNodeWithText("Made with ❤️ by Jimdev").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Version 0.7.7 (159)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Version ${AppVersionConfig.VERSION_NAME} (${AppVersionConfig.VERSION_CODE})").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("© 2026 Jimdev. All rights reserved.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Tapframe", substring = true, ignoreCase = true).assertDoesNotExist()
     }

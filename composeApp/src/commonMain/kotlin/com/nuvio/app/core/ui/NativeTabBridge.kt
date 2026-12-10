@@ -1,8 +1,9 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.AvatarCatalogItem
-import com.nuvio.app.features.profiles.MAX_PROFILES
+import com.nuvio.app.features.profiles.allowedMaxProfiles
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.PinVerifyResult
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -150,10 +151,14 @@ class NativeProfileSwitcherController {
                 active = profile.profileIndex == activeProfileIndex,
             )
         }
+        val maxAllowedProfiles = allowedMaxProfiles(
+            vipUnlocked = AuthRepository.hostSession.value?.vipUnlocked == true,
+            existingCount = profiles.size,
+        )
         return NativeProfileSwitcherState(
             profiles = options,
             isLoaded = profilesLoaded,
-            canAddProfile = profiles.size < MAX_PROFILES,
+            canAddProfile = profiles.size < maxAllowedProfiles,
         )
     }
 

@@ -59,10 +59,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioToastHost
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.features.membership.CosmeticEntitlement
+import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.settings.MemberBrandWordmark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,6 +85,12 @@ fun ProfileSelectionScreen(
     modifier: Modifier = Modifier,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+    val hostSession by AuthRepository.hostSession.collectAsStateWithLifecycle()
+    val memberAccess by remember {
+        MemberAccessRepository.ensureStarted()
+        MemberAccessRepository.access
+    }.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var pinDialogProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var editPinDialogProfile by remember { mutableStateOf<NuvioProfile?>(null) }
@@ -183,8 +193,18 @@ fun ProfileSelectionScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
+                val vipUnlocked = hostSession?.vipUnlocked == true || memberAccess.tier != null
+                val maxAllowedProfiles = allowedMaxProfiles(vipUnlocked, profileState.profiles.size)
+                val subtitleText = buildString {
+                    append("Conta Host ativa (${profileState.profiles.size}/$maxAllowedProfiles perfis)")
+                    if (vipUnlocked) {
+                        append(" • VIP Liberado")
+                    } else {
+                        append(" • Indique 1 amigo p/ 50% OFF + até $VIP_MAX_PROFILES perfis VIP")
+                    }
+                }
                 Text(
-                    text = "Conta Host ativa • Escolha seu perfil ou toque em + para adicionar mais usuários",
+                    text = subtitleText,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -193,11 +213,30 @@ fun ProfileSelectionScreen(
                         translationY = titleOffset.value
                     },
                 )
+                hostSession?.referralCode?.takeIf { it.isNotBlank() }?.let { myCode ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "🎁 Seu código 50% OFF: $myCode (toque p/ copiar)",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = Color(0xFF6EE7B7),
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF065F46).copy(alpha = 0.28f))
+                            .border(1.dp, Color(0xFF34D399).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                            .clickable {
+                                clipboard.setText(AnnotatedString(myCode))
+                            }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(if (isTabletLayout) 28.dp else 40.dp))
 
                 val profiles = profileState.profiles
-                val items = profiles.size + if (profiles.size < MAX_PROFILES) 1 else 0
+                val items = profiles.size + if (profiles.size < maxAllowedProfiles) 1 else 0
 
                 if (isTabletLayout) {
                     Box(

@@ -14,6 +14,15 @@ internal data class SavedHostSession(
     val isTrial: Boolean = false,
     val trialExpiresAtEpochMs: Long? = null,
     val trialDaysRemaining: Int = 0,
+    val referralCode: String? = null,
+    val referredByCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 0,
+    val vipUnlocked: Boolean = false,
+    val upsellUnlocked: Boolean = false,
+    val maxProfiles: Int = 4,
+    val effectiveAmount: Double = 100.0,
+    val formattedEffectiveAmount: String = "R$ 100,00",
 )
 
 @Serializable
@@ -24,6 +33,7 @@ internal data class PersistedPaymentState(
     val confirmedPaymentId: String? = null,
     val verifiedPaidEmail: String? = null,
     val isSignUpMode: Boolean = true,
+    val pendingReferralCode: String? = null,
 )
 
 @Serializable
@@ -33,6 +43,12 @@ internal data class PersistedDeviceTrialLock(
     val trialExpiresAtEpochMs: Long? = null,
     val trialDaysRemaining: Int = 0,
     val isPaidUpgraded: Boolean = false,
+    val referralCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 0,
+    val vipUnlocked: Boolean = false,
+    val effectiveAmount: Double? = null,
+    val formattedEffectiveAmount: String? = null,
 )
 
 internal object CineSessionPersistence {

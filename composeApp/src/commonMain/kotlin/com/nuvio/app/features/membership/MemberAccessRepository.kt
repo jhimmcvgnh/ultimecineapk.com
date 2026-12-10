@@ -3,6 +3,7 @@ package com.nuvio.app.features.membership
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.auth.CineSessionPersistence
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +38,7 @@ object MemberAccessRepository {
         started = true
         hydrateCachedAccess()
         scope.launch {
-            combine(AuthRepository.state, refreshGeneration) { auth, _ -> auth }
+            combine(AuthRepository.state, AuthRepository.hostSession, refreshGeneration) { auth, _, _ -> auth }
                 .collectLatest(::loadAccess)
         }
         scope.launch {
@@ -84,11 +85,24 @@ object MemberAccessRepository {
             }
         }
         val account = auth as AuthState.Authenticated
-        val cached = loadCached(account.userId)
+        val vipAccessFromHost = if (CineSessionPersistence.loadHostSession()?.vipUnlocked == true || AuthRepository.hostSession.value?.vipUnlocked == true) {
+            MemberAccess(
+                tier = MemberTier.SUPPORTER_PLUS,
+                entitlements = CosmeticEntitlements(CosmeticEntitlement.entries.toSet()),
+            )
+        } else {
+            null
+        }
+        val cached = vipAccessFromHost ?: loadCached(account.userId)
         _access.value = cached ?: MemberAccess.None
         warmMemberAssets(_access.value)
-        val remote = fetchWithRetry() ?: return
-        val effective = saveRemote(account.userId, remote)
+        val remote = fetchWithRetry()
+        val resolved = when {
+            vipAccessFromHost != null -> vipAccessFromHost
+            remote != null -> remote
+            else -> return
+        }
+        val effective = saveRemote(account.userId, resolved)
         _access.value = effective
         warmMemberAssets(effective)
         verifiedUserId = account.userId

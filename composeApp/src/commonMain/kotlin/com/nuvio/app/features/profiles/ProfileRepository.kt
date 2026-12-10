@@ -8,6 +8,7 @@ import com.nuvio.app.core.auth.isAnonymous
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.auth.CineSessionPersistence
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
@@ -320,7 +321,11 @@ object ProfileRepository {
         pin: String? = null,
     ) {
         val existing = _state.value.profiles
-        val nextIndex = ((1..MAX_PROFILES).toSet() - existing.map { it.profileIndex }.toSet()).minOrNull() ?: return
+        val vipUnlocked = AuthRepository.hostSession.value?.vipUnlocked == true ||
+            CineSessionPersistence.loadHostSession()?.vipUnlocked == true
+        val maxAllowed = allowedMaxProfiles(vipUnlocked, existingCount = 0)
+        if (existing.size >= maxAllowed) return
+        val nextIndex = ((1..maxAllowed).toSet() - existing.map { it.profileIndex }.toSet()).minOrNull() ?: return
         val cleanPin = pin?.trim()?.takeIf { it.length == 4 && it.all(Char::isDigit) }
         val newSalt = if (cleanPin != null) generateProfilePinSalt() else null
         val newDigest = if (cleanPin != null && newSalt != null) {

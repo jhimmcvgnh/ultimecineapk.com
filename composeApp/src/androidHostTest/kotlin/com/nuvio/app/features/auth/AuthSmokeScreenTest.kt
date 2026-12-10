@@ -242,4 +242,39 @@ class AuthSmokeScreenTest {
         composeRule.onNodeWithText("Ativar Teste Grátis de 20 Dias").assertIsDisplayed().performClick()
         assertEquals(1, trialSubmitted)
     }
+
+    @Test
+    fun paywallPreCheckoutSection_shows50PercentReferralDiscountAndAppliedBanner() {
+        var applyClicked = 0
+        composeRule.setContent {
+            MaterialTheme {
+                Box(modifier = Modifier.size(440.dp, 920.dp)) {
+                    AppPaywallPreCheckoutSection(
+                        metrics = LargeAuthFormMetrics,
+                        scale = 1f,
+                        primaryHeight = 52.dp,
+                        priceLabel = "R$ 50,00",
+                        anchorPriceLabel = "R$ 100,00",
+                        discountedPriceLabel = "R$ 50,00",
+                        hasReferralDiscount = true,
+                        isWaitingPayment = false,
+                        confirmedPaidEmail = null,
+                        manualCheckEmail = "",
+                        showManualEmailFallback = false,
+                        isConfirmingPayment = false,
+                        authError = null,
+                        onGoToCheckout = {},
+                        onManualCheckEmailChange = {},
+                        onProceedPaid = {},
+                        onOpenExistingAccountLogin = {},
+                        onValidateReferralCode = { applyClicked++ },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("🎉 Desconto 50% OFF + VIP Ativado! De R$ 100,00 por R$ 50,00 (pagamento único).").assertIsDisplayed()
+        composeRule.onNodeWithText("⚡ Pagar R$ 50,00 no Site e Liberar").assertIsDisplayed()
+        assertEquals(0, applyClicked)
+    }
 }

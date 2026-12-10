@@ -34,6 +34,9 @@ object AuthRepository {
     private val _deviceTrialLock = MutableStateFlow<PersistedDeviceTrialLock?>(null)
     internal val deviceTrialLock: StateFlow<PersistedDeviceTrialLock?> = _deviceTrialLock.asStateFlow()
 
+    private val _hostSession = MutableStateFlow<SavedHostSession?>(CineSessionPersistence.loadHostSession())
+    internal val hostSession: StateFlow<SavedHostSession?> = _hostSession.asStateFlow()
+
     private var initialized = false
     private var explicitSignOutRequested = false
     private var sessionStatusJob: Job? = null
@@ -79,6 +82,7 @@ object AuthRepository {
         AuthStorage.clearAnonymousUserId()
         refreshDeviceTrialLock()
         val initialHostSession = CineSessionPersistence.loadHostSession()
+        _hostSession.value = initialHostSession
         val initialSupaSession = runCatching { SupabaseProvider.client.auth.currentSessionOrNull() }.getOrNull()
         if (initialHostSession != null) {
             val expiresAt = initialHostSession.trialExpiresAtEpochMs
@@ -310,13 +314,22 @@ object AuthRepository {
                 return false
             }
             if (saved != null && saved.email.equals(email, ignoreCase = true)) {
-                CineSessionPersistence.saveHostSession(
-                    saved.copy(
-                        isTrial = info.isTrial && !info.isPaid,
-                        trialExpiresAtEpochMs = info.trialExpiresAtMs,
-                        trialDaysRemaining = info.trialDaysRemaining,
-                    ),
+                val refreshedSession = saved.copy(
+                    isTrial = info.isTrial && !info.isPaid,
+                    trialExpiresAtEpochMs = info.trialExpiresAtMs,
+                    trialDaysRemaining = info.trialDaysRemaining,
+                    referralCode = info.referralCode ?: saved.referralCode,
+                    referredByCode = info.referredByCode ?: saved.referredByCode,
+                    referralUsesCount = maxOf(info.referralUsesCount, saved.referralUsesCount),
+                    discountPercent = maxOf(info.discountPercent, saved.discountPercent),
+                    vipUnlocked = info.vipUnlocked || saved.vipUnlocked,
+                    upsellUnlocked = info.upsellUnlocked || saved.upsellUnlocked,
+                    maxProfiles = maxOf(info.maxProfiles, saved.maxProfiles),
+                    effectiveAmount = info.effectiveAmount,
+                    formattedEffectiveAmount = info.formattedEffectiveAmount,
                 )
+                CineSessionPersistence.saveHostSession(refreshedSession)
+                _hostSession.value = refreshedSession
             }
             validatedRemoteUserId = userId
         }
@@ -355,18 +368,27 @@ object AuthRepository {
             ?: backend.refreshToken.orEmpty()
 
         validatedRemoteUserId = userId
-        CineSessionPersistence.saveHostSession(
-            SavedHostSession(
-                userId = userId,
-                email = finalEmail,
-                accessToken = accessToken,
-                refreshToken = refreshToken,
-                paidVerified = true,
-                isTrial = backend.user.isTrial,
-                trialExpiresAtEpochMs = backend.user.trialExpiresAtMs,
-                trialDaysRemaining = backend.user.trialDaysRemaining,
-            ),
+        val newSession = SavedHostSession(
+            userId = userId,
+            email = finalEmail,
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            paidVerified = true,
+            isTrial = backend.user.isTrial,
+            trialExpiresAtEpochMs = backend.user.trialExpiresAtMs,
+            trialDaysRemaining = backend.user.trialDaysRemaining,
+            referralCode = backend.user.referralCode,
+            referredByCode = backend.user.referredByCode,
+            referralUsesCount = backend.user.referralUsesCount,
+            discountPercent = backend.user.discountPercent,
+            vipUnlocked = backend.user.vipUnlocked,
+            upsellUnlocked = backend.user.upsellUnlocked,
+            maxProfiles = backend.user.maxProfiles,
+            effectiveAmount = backend.user.effectiveAmount,
+            formattedEffectiveAmount = backend.user.formattedEffectiveAmount,
         )
+        CineSessionPersistence.saveHostSession(newSession)
+        _hostSession.value = newSession
         refreshDeviceTrialLock()
         CineSessionPersistence.clearPaymentState()
         if (isSignUp) {
@@ -388,13 +410,19 @@ object AuthRepository {
         email: String,
         password: String,
         isTrial: Boolean = false,
+        referralCode: String? = null,
     ): Result<Unit> {
         _error.value = null
         explicitSignOutRequested = false
         AuthStorage.clearAnonymousUserId()
         val normalizedEmail = email.trim().lowercase()
 
-        val backendResult = CineAuthClient.register(normalizedEmail, password, isTrial = isTrial)
+        val backendResult = CineAuthClient.register(
+            email = normalizedEmail,
+            password = password,
+            isTrial = isTrial,
+            referralCode = referralCode,
+        )
         refreshDeviceTrialLock()
         if (backendResult.isFailure) {
             val ex = backendResult.exceptionOrNull()
@@ -445,6 +473,7 @@ object AuthRepository {
         val wasAnonymous = anonymousRead.getOrNull() != null
         val anonymousClear = runCatching { AuthStorage.clearAnonymousUserId() }
         CineSessionPersistence.clearHostSession()
+        _hostSession.value = null
         CineSessionPersistence.clearPaymentState()
         validatedRemoteUserId = null
         val remoteSignOut = if (wasAnonymous) {
@@ -529,6 +558,7 @@ object AuthRepository {
         _error.value = null
         AuthStorage.clearAnonymousUserId()
         CineSessionPersistence.clearHostSession()
+        _hostSession.value = null
         validatedRemoteUserId = null
         runCatching {
             SupabaseProvider.client.auth.clearSession()
@@ -547,6 +577,7 @@ object AuthRepository {
         SupabaseProvider.client.functions.invoke("delete-account")
         SupabaseProvider.client.auth.signOut()
         CineSessionPersistence.clearHostSession()
+        _hostSession.value = null
         CineSessionPersistence.clearPaymentState()
         validatedRemoteUserId = null
         try {
@@ -561,6 +592,62 @@ object AuthRepository {
 
     fun clearError() {
         _error.value = null
+    }
+
+    internal suspend fun refreshReferralAndAccessStatus(): Result<SavedHostSession?> = runCatching {
+        CineAuthClient.refreshPlanInfo()
+        val currentSession = CineSessionPersistence.loadHostSession() ?: _hostSession.value
+        val authEmail = (state.value as? AuthState.Authenticated)?.email
+            ?: currentSession?.email
+            ?: return@runCatching currentSession
+        val check = CineAuthClient.checkEmail(authEmail).getOrThrow()
+        refreshDeviceTrialLock()
+        if (currentSession != null) {
+            val updated = currentSession.copy(
+                isTrial = check.isTrial && !check.isPaid,
+                trialExpiresAtEpochMs = check.trialExpiresAtMs,
+                trialDaysRemaining = check.trialDaysRemaining,
+                referralCode = check.referralCode ?: currentSession.referralCode,
+                referredByCode = check.referredByCode ?: currentSession.referredByCode,
+                referralUsesCount = maxOf(check.referralUsesCount, currentSession.referralUsesCount),
+                discountPercent = maxOf(check.discountPercent, currentSession.discountPercent),
+                vipUnlocked = check.vipUnlocked || currentSession.vipUnlocked,
+                upsellUnlocked = check.upsellUnlocked || currentSession.upsellUnlocked,
+                maxProfiles = maxOf(check.maxProfiles, currentSession.maxProfiles),
+                effectiveAmount = check.effectiveAmount,
+                formattedEffectiveAmount = check.formattedEffectiveAmount,
+            )
+            CineSessionPersistence.saveHostSession(updated)
+            _hostSession.value = updated
+            updated
+        } else {
+            null
+        }
+    }
+
+    internal suspend fun applyReferralCode(code: String): Result<String> = runCatching {
+        val currentSession = CineSessionPersistence.loadHostSession() ?: _hostSession.value
+        val email = (state.value as? AuthState.Authenticated)?.email
+            ?: currentSession?.email
+            ?: throw IllegalStateException("Faça login para aplicar o código de indicação.")
+        val res = CineAuthClient.applyReferralCode(code = code, email = email).getOrThrow()
+        if (currentSession != null) {
+            val updated = currentSession.copy(
+                referralCode = res.referralCode ?: currentSession.referralCode,
+                referredByCode = res.referredByCode ?: res.code,
+                referralUsesCount = maxOf(res.referralUsesCount, currentSession.referralUsesCount),
+                discountPercent = maxOf(res.discountPercent, currentSession.discountPercent),
+                vipUnlocked = res.vipUnlocked || currentSession.vipUnlocked,
+                maxProfiles = maxOf(res.maxProfiles, currentSession.maxProfiles),
+                effectiveAmount = res.effectiveAmount,
+                formattedEffectiveAmount = res.formattedEffectiveAmount,
+            )
+            CineSessionPersistence.saveHostSession(updated)
+            _hostSession.value = updated
+        }
+        CineAuthClient.checkEmail(email)
+        refreshDeviceTrialLock()
+        res.message
     }
 
     private fun isExplicitMissingAccountError(error: Throwable): Boolean {

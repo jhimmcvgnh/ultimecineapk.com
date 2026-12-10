@@ -5,7 +5,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
-const val MAX_PROFILES = 6
+const val MAX_PROFILES = 8
+const val STANDARD_MAX_PROFILES = 4
+const val VIP_MAX_PROFILES = 8
+
+fun allowedMaxProfiles(vipUnlocked: Boolean, existingCount: Int = 0): Int =
+    maxOf(if (vipUnlocked) VIP_MAX_PROFILES else STANDARD_MAX_PROFILES, existingCount).coerceAtMost(MAX_PROFILES)
 
 @Serializable
 data class NuvioProfile(

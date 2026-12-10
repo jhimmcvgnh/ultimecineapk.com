@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -216,13 +217,15 @@ fun AuthScreen(
     val pendingDeepLink by AppDeepLinkRepository.pendingDeepLink.collectAsStateWithLifecycle()
     val appVisibility by AppForegroundMonitor.events().collectAsStateWithLifecycle(initialValue = AppVisibility.Foreground)
     val planInfo by CineAuthClient.planInfo.collectAsStateWithLifecycle()
-    val priceLabel = planInfo.formattedPrice
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val uriHandler = LocalUriHandler.current
     val initialPaymentState = remember { CineSessionPersistence.loadPaymentState() }
     val initialTrialLock = remember { AuthRepository.refreshDeviceTrialLock() }
 
+    val deviceTrialEmail = deviceTrialLock?.boundTrialEmail
+        ?.takeIf { it.isNotBlank() }
+        ?: initialTrialLock?.boundTrialEmail?.takeIf { it.isNotBlank() }
     val lockedTrialEmail = deviceTrialLock?.boundTrialEmail
         ?.takeIf { it.isNotBlank() && !deviceTrialLock!!.isPaidUpgraded }
         ?: initialTrialLock?.boundTrialEmail?.takeIf { it.isNotBlank() && !initialTrialLock.isPaidUpgraded }
@@ -252,6 +255,26 @@ fun AuthScreen(
     var isConfirmingPayment by rememberSaveable { mutableStateOf(false) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
 
+    var referralCodeInput by rememberSaveable { mutableStateOf(initialPaymentState?.pendingReferralCode.orEmpty()) }
+    var appliedReferralCode by rememberSaveable {
+        mutableStateOf<String?>(initialPaymentState?.pendingReferralCode?.takeIf { it.isNotBlank() })
+    }
+    var appliedReferralInfo by rememberSaveable { mutableStateOf<String?>(null) }
+    var referralError by rememberSaveable { mutableStateOf<String?>(null) }
+    var isValidatingReferral by rememberSaveable { mutableStateOf(false) }
+
+    val serverHasDiscount = (deviceTrialLock?.discountPercent ?: initialTrialLock?.discountPercent ?: 0) >= 50
+    val hasReferralDiscount = serverHasDiscount || appliedReferralCode != null
+    val effectivePriceLabel = when {
+        serverHasDiscount -> deviceTrialLock?.formattedEffectiveAmount
+            ?: initialTrialLock?.formattedEffectiveAmount
+            ?: planInfo.formattedDiscountedPrice
+        appliedReferralCode != null -> planInfo.formattedDiscountedPrice
+        else -> planInfo.formattedPrice
+    }
+
+    val authViewPriceLabel = effectivePriceLabel
+    val priceLabel = effectivePriceLabel
     var isSignUp by rememberSaveable {
         mutableStateOf(
             if (!initialPaymentState?.verifiedPaidEmail.isNullOrBlank()) {
@@ -281,6 +304,7 @@ fun AuthScreen(
         paymentId: String? = confirmedPaymentId,
         verifiedEmail: String? = verifiedPaidEmail,
         signUpMode: Boolean = isSignUp,
+        pendingCode: String? = appliedReferralCode,
     ) {
         CineSessionPersistence.savePaymentState(
             PersistedPaymentState(
@@ -290,6 +314,7 @@ fun AuthScreen(
                 confirmedPaymentId = paymentId,
                 verifiedPaidEmail = verifiedEmail,
                 isSignUpMode = signUpMode,
+                pendingReferralCode = pendingCode,
             ),
         )
     }
@@ -458,21 +483,69 @@ fun AuthScreen(
             paymentId = null,
             verifiedEmail = null,
             signUpMode = true,
+            pendingCode = appliedReferralCode,
         )
         val checkoutUrl = buildString {
             append("${CineBackendConfig.checkoutUrl}?session=$sessionId")
             if (!lockedTrialEmail.isNullOrBlank()) {
                 append("&email=$lockedTrialEmail&lockEmail=1")
             }
+            val codeParam = appliedReferralCode?.trim()?.takeIf { it.isNotBlank() }
+            if (codeParam != null) {
+                append("&code=$codeParam")
+            }
         }
         uriHandler.openUri(checkoutUrl)
+    }
+
+    fun validateReferralFromInput() {
+        val cleanCode = referralCodeInput.trim().uppercase()
+        if (cleanCode.length < 4 || isValidatingReferral) {
+            referralError = "Digite um código válido (ex: CINE-7K4M9)."
+            appliedReferralInfo = null
+            return
+        }
+        referralError = null
+        appliedReferralInfo = null
+        isValidatingReferral = true
+        val targetEmail = (lockedTrialEmail ?: email).trim().lowercase().takeIf { it.contains("@") }
+        scope.launch {
+            if (!lockedTrialEmail.isNullOrBlank()) {
+                val applyRes = CineAuthClient.applyReferralCode(cleanCode, lockedTrialEmail)
+                isValidatingReferral = false
+                if (applyRes.isSuccess) {
+                    val ok = applyRes.getOrThrow()
+                    appliedReferralCode = ok.code
+                    appliedReferralInfo = "✓ 50% OFF (${ok.formattedEffectiveAmount}) + VIP ativados!"
+                    referralError = null
+                    AuthRepository.syncDeviceTrialFromServer()
+                } else {
+                    appliedReferralCode = null
+                    referralError = applyRes.exceptionOrNull()?.message ?: "Código de indicação inválido."
+                }
+            } else {
+                val valRes = CineAuthClient.validateReferralCode(cleanCode, targetEmail)
+                isValidatingReferral = false
+                if (valRes.isSuccess) {
+                    val ok = valRes.getOrThrow()
+                    appliedReferralCode = ok.referralCode
+                    referralCodeInput = ok.referralCode
+                    appliedReferralInfo = "✓ Código ${ok.referralCode} válido! 50% OFF (${ok.formattedEffectiveAmount}) + VIP!"
+                    referralError = null
+                    syncPersistedPaymentState(pendingCode = ok.referralCode)
+                } else {
+                    appliedReferralCode = null
+                    referralError = valRes.exceptionOrNull()?.message ?: "Código de indicação inválido."
+                }
+            }
+        }
     }
 
     fun startFreeTrial() {
         localError = null
         AuthRepository.clearError()
         if (isTrialExpired && !lockedTrialEmail.isNullOrBlank()) {
-            localError = "Seu período de 20 dias do Teste Grátis ($lockedTrialEmail) já terminou! Realize o pagamento de $priceLabel no site usando obrigatoriamente o Gmail $lockedTrialEmail."
+            localError = "Seu período de 20 dias do Teste Grátis ($lockedTrialEmail) já terminou! Realize o pagamento de $authViewPriceLabel no site usando obrigatoriamente o Gmail $lockedTrialEmail."
             return
         }
         verifiedPaidEmail = null
@@ -602,8 +675,16 @@ fun AuthScreen(
         isLoading = true
         focusManager.clearFocus(force = true)
         scope.launch {
-            if (isSignUp) AuthRepository.signUpWithEmail(cleanEmail, password, isTrial = isTrialFlow)
-            else AuthRepository.signInWithEmail(cleanEmail, password)
+            if (isSignUp) {
+                AuthRepository.signUpWithEmail(
+                    email = cleanEmail,
+                    password = password,
+                    isTrial = isTrialFlow,
+                    referralCode = appliedReferralCode ?: referralCodeInput.trim().uppercase().takeIf { it.isNotBlank() },
+                )
+            } else {
+                AuthRepository.signInWithEmail(cleanEmail, password)
+            }
             isLoading = false
         }
     }
@@ -677,6 +758,13 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxSize(),
                         showLoginScreen = showLoginScreen,
                         priceLabel = priceLabel,
+                        anchorPriceLabel = planInfo.formattedPrice,
+                        discountedPriceLabel = planInfo.formattedDiscountedPrice,
+                        hasReferralDiscount = hasReferralDiscount,
+                        referralCode = referralCodeInput,
+                        appliedReferralInfo = appliedReferralInfo,
+                        referralError = referralError,
+                        isValidatingReferral = isValidatingReferral,
                         verifiedPaidEmail = verifiedPaidEmail,
                         isWaitingPayment = activeCheckoutSessionId != null && !showLoginScreen,
                         confirmedPaidEmail = confirmedPaidEmail,
@@ -728,11 +816,25 @@ fun AuthScreen(
                         onCancelDeviceLink = DeviceLinkAuthRepository::cancel,
                         onEmailBoundsChange = { emailFieldBounds = it },
                         onPasswordBoundsChange = { passwordFieldBounds = it },
+                        onReferralCodeChange = {
+                            referralCodeInput = it.uppercase()
+                            appliedReferralCode = null
+                            appliedReferralInfo = null
+                            referralError = null
+                        },
+                        onValidateReferralCode = ::validateReferralFromInput,
                     )
                 } else {
                     AuthMobileLayout(
                         showLoginScreen = showLoginScreen,
                         priceLabel = priceLabel,
+                        anchorPriceLabel = planInfo.formattedPrice,
+                        discountedPriceLabel = planInfo.formattedDiscountedPrice,
+                        hasReferralDiscount = hasReferralDiscount,
+                        referralCode = referralCodeInput,
+                        appliedReferralInfo = appliedReferralInfo,
+                        referralError = referralError,
+                        isValidatingReferral = isValidatingReferral,
                         verifiedPaidEmail = verifiedPaidEmail,
                         isWaitingPayment = activeCheckoutSessionId != null && !showLoginScreen,
                         confirmedPaidEmail = confirmedPaidEmail,
@@ -782,6 +884,13 @@ fun AuthScreen(
                         onCancelDeviceLink = DeviceLinkAuthRepository::cancel,
                         onEmailBoundsChange = { emailFieldBounds = it },
                         onPasswordBoundsChange = { passwordFieldBounds = it },
+                        onReferralCodeChange = {
+                            referralCodeInput = it.uppercase()
+                            appliedReferralCode = null
+                            appliedReferralInfo = null
+                            referralError = null
+                        },
+                        onValidateReferralCode = ::validateReferralFromInput,
                     )
                 }
             }
@@ -852,6 +961,13 @@ fun AuthScreen(
 private fun AuthMobileLayout(
     showLoginScreen: Boolean,
     priceLabel: String,
+    anchorPriceLabel: String = priceLabel,
+    discountedPriceLabel: String = "R$ 50,00",
+    hasReferralDiscount: Boolean = false,
+    referralCode: String = "",
+    appliedReferralInfo: String? = null,
+    referralError: String? = null,
+    isValidatingReferral: Boolean = false,
     verifiedPaidEmail: String?,
     isWaitingPayment: Boolean,
     confirmedPaidEmail: String?,
@@ -885,6 +1001,8 @@ private fun AuthMobileLayout(
     onCancelDeviceLink: () -> Unit,
     onEmailBoundsChange: (Rect) -> Unit,
     onPasswordBoundsChange: (Rect) -> Unit,
+    onReferralCodeChange: (String) -> Unit = {},
+    onValidateReferralCode: (() -> Unit)? = null,
 ) {
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -950,6 +1068,12 @@ private fun AuthMobileLayout(
                         onReturnToPaywall = onReturnToPaywall,
                         onEmailBoundsChange = onEmailBoundsChange,
                         onPasswordBoundsChange = onPasswordBoundsChange,
+                        referralCode = referralCode,
+                        appliedReferralInfo = appliedReferralInfo,
+                        referralError = referralError,
+                        isValidatingReferral = isValidatingReferral,
+                        onReferralCodeChange = onReferralCodeChange,
+                        onValidateReferralCode = { onValidateReferralCode?.invoke() },
                     )
                 }
             }
@@ -1049,6 +1173,13 @@ private fun AuthMobileLayout(
 
             AuthPaywallContent(
                 priceLabel = priceLabel,
+                anchorPriceLabel = anchorPriceLabel,
+                discountedPriceLabel = discountedPriceLabel,
+                hasReferralDiscount = hasReferralDiscount,
+                referralCode = referralCode,
+                appliedReferralInfo = appliedReferralInfo,
+                referralError = referralError,
+                isValidatingReferral = isValidatingReferral,
                 isWaitingPayment = isWaitingPayment,
                 confirmedPaidEmail = confirmedPaidEmail,
                 manualCheckEmail = manualCheckEmail,
@@ -1063,6 +1194,8 @@ private fun AuthMobileLayout(
                 onManualCheckEmailChange = onManualCheckEmailChange,
                 onProceedPaid = onProceedPaid,
                 onOpenExistingAccountLogin = onOpenExistingAccountLogin,
+                onReferralCodeChange = onReferralCodeChange,
+                onValidateReferralCode = onValidateReferralCode,
             )
         }
     }
@@ -1073,6 +1206,13 @@ private fun AuthLargeLayout(
     modifier: Modifier = Modifier,
     showLoginScreen: Boolean,
     priceLabel: String,
+    anchorPriceLabel: String = priceLabel,
+    discountedPriceLabel: String = "R$ 50,00",
+    hasReferralDiscount: Boolean = false,
+    referralCode: String = "",
+    appliedReferralInfo: String? = null,
+    referralError: String? = null,
+    isValidatingReferral: Boolean = false,
     verifiedPaidEmail: String?,
     isWaitingPayment: Boolean,
     confirmedPaidEmail: String?,
@@ -1108,6 +1248,8 @@ private fun AuthLargeLayout(
     onCancelDeviceLink: () -> Unit,
     onEmailBoundsChange: (Rect) -> Unit,
     onPasswordBoundsChange: (Rect) -> Unit,
+    onReferralCodeChange: (String) -> Unit = {},
+    onValidateReferralCode: (() -> Unit)? = null,
 ) {
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -1260,6 +1402,12 @@ private fun AuthLargeLayout(
                             onReturnToPaywall = onReturnToPaywall,
                             onEmailBoundsChange = onEmailBoundsChange,
                             onPasswordBoundsChange = onPasswordBoundsChange,
+                            referralCode = referralCode,
+                            appliedReferralInfo = appliedReferralInfo,
+                            referralError = referralError,
+                            isValidatingReferral = isValidatingReferral,
+                            onReferralCodeChange = onReferralCodeChange,
+                            onValidateReferralCode = { onValidateReferralCode?.invoke() },
                         )
                     }
                 }
@@ -1305,6 +1453,13 @@ private fun AuthLargeLayout(
 
                         AuthPaywallContent(
                             priceLabel = priceLabel,
+                            anchorPriceLabel = anchorPriceLabel,
+                            discountedPriceLabel = discountedPriceLabel,
+                            hasReferralDiscount = hasReferralDiscount,
+                            referralCode = referralCode,
+                            appliedReferralInfo = appliedReferralInfo,
+                            referralError = referralError,
+                            isValidatingReferral = isValidatingReferral,
                             isWaitingPayment = isWaitingPayment,
                             confirmedPaidEmail = confirmedPaidEmail,
                             manualCheckEmail = manualCheckEmail,
@@ -1320,6 +1475,8 @@ private fun AuthLargeLayout(
                             onManualCheckEmailChange = onManualCheckEmailChange,
                             onProceedPaid = onProceedPaid,
                             onOpenExistingAccountLogin = onOpenExistingAccountLogin,
+                            onReferralCodeChange = onReferralCodeChange,
+                            onValidateReferralCode = onValidateReferralCode,
                         )
                     }
                 }
@@ -1378,6 +1535,13 @@ private fun AuthHeading(
 @Composable
 private fun AuthPaywallContent(
     priceLabel: String,
+    anchorPriceLabel: String = priceLabel,
+    discountedPriceLabel: String = "R$ 50,00",
+    hasReferralDiscount: Boolean = false,
+    referralCode: String = "",
+    appliedReferralInfo: String? = null,
+    referralError: String? = null,
+    isValidatingReferral: Boolean = false,
     isWaitingPayment: Boolean,
     confirmedPaidEmail: String?,
     manualCheckEmail: String,
@@ -1393,6 +1557,8 @@ private fun AuthPaywallContent(
     onManualCheckEmailChange: (String) -> Unit,
     onProceedPaid: () -> Unit,
     onOpenExistingAccountLogin: () -> Unit,
+    onReferralCodeChange: (String) -> Unit = {},
+    onValidateReferralCode: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1402,6 +1568,13 @@ private fun AuthPaywallContent(
             scale = scale,
             primaryHeight = metrics.primaryHeight,
             priceLabel = priceLabel,
+            anchorPriceLabel = anchorPriceLabel,
+            discountedPriceLabel = discountedPriceLabel,
+            hasReferralDiscount = hasReferralDiscount,
+            referralCode = referralCode,
+            appliedReferralInfo = appliedReferralInfo,
+            referralError = referralError,
+            isValidatingReferral = isValidatingReferral,
             isWaitingPayment = isWaitingPayment,
             confirmedPaidEmail = confirmedPaidEmail,
             manualCheckEmail = manualCheckEmail,
@@ -1415,6 +1588,8 @@ private fun AuthPaywallContent(
             onManualCheckEmailChange = onManualCheckEmailChange,
             onProceedPaid = onProceedPaid,
             onOpenExistingAccountLogin = onOpenExistingAccountLogin,
+            onReferralCodeChange = onReferralCodeChange,
+            onValidateReferralCode = onValidateReferralCode,
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -1772,6 +1947,15 @@ internal fun AppPaywallPreCheckoutSection(
     lockedTrialEmail: String? = null,
     isTrialExpired: Boolean = false,
     onStartFreeTrial: () -> Unit = {},
+    anchorPriceLabel: String = priceLabel,
+    discountedPriceLabel: String = "R$ 50,00",
+    hasReferralDiscount: Boolean = false,
+    referralCode: String = "",
+    appliedReferralInfo: String? = null,
+    referralError: String? = null,
+    isValidatingReferral: Boolean = false,
+    onReferralCodeChange: (String) -> Unit = {},
+    onValidateReferralCode: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1843,6 +2027,111 @@ internal fun AppPaywallPreCheckoutSection(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp * scale))
+
+                if (hasReferralDiscount) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF10B981).copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.45f)),
+                    ) {
+                        Text(
+                            text = "🎉 Desconto 50% OFF + VIP Ativado! De $anchorPriceLabel por $priceLabel (pagamento único).",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = Color(0xFF6EE7B7),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = (12f * scale).sp,
+                                lineHeight = (17f * scale).sp,
+                            ),
+                            modifier = Modifier.padding(horizontal = 12.dp * scale, vertical = 9.dp * scale),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp * scale))
+                } else if (onValidateReferralCode != null && !isWaitingPayment && confirmedPaidEmail == null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = AuthAccentBlue.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, AuthAccentBlueBright.copy(alpha = 0.34f)),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp * scale, vertical = 10.dp * scale),
+                            verticalArrangement = Arrangement.spacedBy(8.dp * scale),
+                        ) {
+                            Text(
+                                text = "🎁 Tem código de indicação? Ganhe 50% OFF ($discountedPriceLabel) + VIP!",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = Color(0xFF93C5FD),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = (11.5f * scale).sp,
+                                ),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    AuthTextField(
+                                        value = referralCode,
+                                        onValueChange = { onReferralCodeChange(it.uppercase()) },
+                                        placeholder = "Ex: CINE-7K4M9",
+                                        icon = Icons.Rounded.CardGiftcard,
+                                        metrics = metrics,
+                                        scale = scale,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Text,
+                                            imeAction = ImeAction.Done,
+                                        ),
+                                        keyboardActions = KeyboardActions(
+                                            onDone = { onValidateReferralCode() },
+                                        ),
+                                    )
+                                }
+                                Button(
+                                    onClick = onValidateReferralCode,
+                                    enabled = !isValidatingReferral && referralCode.isNotBlank(),
+                                    modifier = Modifier.height(metrics.secondaryHeight),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AuthAccentBlue,
+                                        contentColor = Color.White,
+                                    ),
+                                ) {
+                                    Text(
+                                        text = if (isValidatingReferral) "..." else "Aplicar",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = (12.5f * scale).sp,
+                                        ),
+                                    )
+                                }
+                            }
+                            appliedReferralInfo?.let { infoMsg ->
+                                Text(
+                                    text = infoMsg,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = Color(0xFF4ADE80),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = (11.5f * scale).sp,
+                                    ),
+                                )
+                            }
+                            referralError?.let { errMsg ->
+                                Text(
+                                    text = errMsg,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontSize = (11.5f * scale).sp,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp * scale))
+                }
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),

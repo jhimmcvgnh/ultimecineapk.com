@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -238,6 +239,12 @@ internal fun AnimatedSignInCard(
     modifier: Modifier = Modifier,
     isTrialSignUp: Boolean = false,
     lockedTrialEmail: String? = null,
+    referralCode: String = "",
+    appliedReferralInfo: String? = null,
+    referralError: String? = null,
+    isValidatingReferral: Boolean = false,
+    onReferralCodeChange: (String) -> Unit = {},
+    onValidateReferralCode: () -> Unit = {},
 ) {
     val entrance = remember { Animatable(0f) }
     val logoPop = remember { Animatable(0.55f) }
@@ -583,6 +590,75 @@ internal fun AnimatedSignInCard(
                         onDone = { onSubmit() },
                     ),
                 )
+
+                if (isSignUp && isTrialSignUp && lockedTrialEmail == null) {
+                    Spacer(modifier = Modifier.height(10.dp * scale))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            AnimatedAuthTextField(
+                                value = referralCode,
+                                onValueChange = { onReferralCodeChange(it.uppercase()) },
+                                placeholder = "Código de indicação (opcional • 50% OFF)",
+                                icon = Icons.Rounded.CardGiftcard,
+                                metrics = metrics,
+                                scale = scale,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Text,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { onValidateReferralCode() },
+                                ),
+                            )
+                        }
+                        Button(
+                            onClick = onValidateReferralCode,
+                            enabled = !isValidatingReferral && referralCode.isNotBlank(),
+                            modifier = Modifier.height(metrics.secondaryHeight),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AuthAccentBlue.copy(alpha = 0.25f),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Text(
+                                text = if (isValidatingReferral) "..." else "Aplicar",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (12.5f * scale).sp,
+                                ),
+                            )
+                        }
+                    }
+
+                    appliedReferralInfo?.let { infoMsg ->
+                        Spacer(modifier = Modifier.height(6.dp * scale))
+                        Text(
+                            text = infoMsg,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = Color(0xFF4ADE80),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = (11.5f * scale).sp,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    referralError?.let { errMsg ->
+                        Spacer(modifier = Modifier.height(6.dp * scale))
+                        Text(
+                            text = errMsg,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = (11.5f * scale).sp,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
 
                 authError?.let { errorText ->
                     Spacer(modifier = Modifier.height(10.dp * scale))

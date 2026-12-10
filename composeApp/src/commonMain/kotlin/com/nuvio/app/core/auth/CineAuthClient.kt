@@ -27,9 +27,21 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 internal data class CinePlanInfo(
-    val id: String = "plano_unico_29",
-    val amount: Double = 29.0,
-    val formattedPrice: String = "R$ 29,00",
+    val id: String = "plano_unico_100",
+    val amount: Double = 100.0,
+    val formattedPrice: String = "R$ 100,00",
+    val discountedAmount: Double = 50.0,
+    val formattedDiscountedPrice: String = "R$ 50,00",
+    val discountPercent: Int = 50,
+    val standardMaxProfiles: Int = 4,
+    val vipMaxProfiles: Int = 8,
+    val upsellEnabled: Boolean = false,
+    val upsellId: String? = null,
+    val upsellName: String? = null,
+    val upsellBadge: String? = null,
+    val upsellDescription: String? = null,
+    val upsellAmount: Double = 0.0,
+    val formattedUpsellAmount: String? = null,
 )
 
 internal data class CheckEmailResult(
@@ -43,6 +55,39 @@ internal data class CheckEmailResult(
     val trialExpiresAtMs: Long? = null,
     val trialDaysRemaining: Int = 0,
     val boundTrialEmail: String? = null,
+    val referralCode: String? = null,
+    val referredByCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 0,
+    val hasDiscount: Boolean = false,
+    val vipUnlocked: Boolean = false,
+    val upsellUnlocked: Boolean = false,
+    val maxProfiles: Int = 4,
+    val effectiveAmount: Double = 100.0,
+    val formattedEffectiveAmount: String = "R$ 100,00",
+)
+
+internal data class ReferralValidationResult(
+    val referralCode: String,
+    val discountPercent: Int,
+    val effectiveAmount: Double,
+    val formattedEffectiveAmount: String,
+    val message: String,
+    val alreadyApplied: Boolean = false,
+)
+
+internal data class ReferralApplyResult(
+    val code: String,
+    val message: String,
+    val referralCode: String? = null,
+    val referredByCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 50,
+    val hasDiscount: Boolean = true,
+    val vipUnlocked: Boolean = true,
+    val maxProfiles: Int = 8,
+    val effectiveAmount: Double = 50.0,
+    val formattedEffectiveAmount: String = "R$ 50,00",
 )
 
 internal data class SessionStatusResult(
@@ -62,6 +107,16 @@ internal data class CineAuthUser(
     val trialExpiresAt: String? = null,
     val trialExpiresAtMs: Long? = null,
     val trialDaysRemaining: Int = 0,
+    val referralCode: String? = null,
+    val referredByCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 0,
+    val hasDiscount: Boolean = false,
+    val vipUnlocked: Boolean = false,
+    val upsellUnlocked: Boolean = false,
+    val maxProfiles: Int = 4,
+    val effectiveAmount: Double = 100.0,
+    val formattedEffectiveAmount: String = "R$ 100,00",
 )
 
 internal data class CineAuthSuccess(
@@ -106,11 +161,37 @@ private data class CheckEmailApiResponse(
     val hasAccount: Boolean = false,
     val boundTrialEmail: String? = null,
     val error: String? = null,
+    val referralCode: String? = null,
+    val referredByCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 0,
+    val hasDiscount: Boolean = false,
+    val vipUnlocked: Boolean = false,
+    val upsellUnlocked: Boolean = false,
+    val maxProfiles: Int = 4,
+    val effectiveAmount: Double = 100.0,
+    val formattedEffectiveAmount: String = "R$ 100,00",
 )
 
 @Serializable
 private data class HealthPlanDto(
     val id: String? = null,
+    val amount: Double? = null,
+    val formattedAmount: String? = null,
+    val discountedAmount: Double? = null,
+    val formattedDiscountedAmount: String? = null,
+    val discountPercent: Int? = null,
+    val standardMaxProfiles: Int? = null,
+    val vipMaxProfiles: Int? = null,
+)
+
+@Serializable
+private data class HealthUpsellDto(
+    val enabled: Boolean = false,
+    val id: String? = null,
+    val name: String? = null,
+    val badge: String? = null,
+    val description: String? = null,
     val amount: Double? = null,
     val formattedAmount: String? = null,
 )
@@ -119,6 +200,42 @@ private data class HealthPlanDto(
 private data class HealthApiResponse(
     val status: String? = null,
     val plan: HealthPlanDto? = null,
+    val upsell: HealthUpsellDto? = null,
+)
+
+@Serializable
+private data class ReferralValidateApiResponse(
+    val ok: Boolean = false,
+    val code: String? = null,
+    val error: String? = null,
+    val alreadyApplied: Boolean = false,
+    val referralCode: String = "",
+    val discountPercent: Int = 50,
+    val effectiveAmount: Double = 50.0,
+    val formattedEffectiveAmount: String = "R$ 50,00",
+    val message: String? = null,
+)
+
+@Serializable
+private data class ReferralSummaryDto(
+    val referralCode: String? = null,
+    val referredByCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 50,
+    val hasDiscount: Boolean = true,
+    val vipUnlocked: Boolean = true,
+    val maxProfiles: Int = 8,
+    val effectiveAmount: Double = 50.0,
+    val formattedEffectiveAmount: String = "R$ 50,00",
+)
+
+@Serializable
+private data class ReferralApplyApiResponse(
+    val ok: Boolean = false,
+    val code: String? = null,
+    val error: String? = null,
+    val message: String? = null,
+    val referral: ReferralSummaryDto? = null,
 )
 
 @Serializable
@@ -141,6 +258,16 @@ private data class AuthUserDto(
     val trialExpiresAt: String? = null,
     val trialExpiresAtMs: Long? = null,
     val trialDaysRemaining: Int = 0,
+    val referralCode: String? = null,
+    val referredByCode: String? = null,
+    val referralUsesCount: Int = 0,
+    val discountPercent: Int = 0,
+    val hasDiscount: Boolean = false,
+    val vipUnlocked: Boolean = false,
+    val upsellUnlocked: Boolean = false,
+    val maxProfiles: Int = 4,
+    val effectiveAmount: Double = 100.0,
+    val formattedEffectiveAmount: String = "R$ 100,00",
 )
 
 @Serializable
@@ -178,10 +305,26 @@ internal object CineAuthClient {
         val amount = plan?.amount
         if (response.status.value in 200..299 && amount != null && amount > 0.0) {
             val formatted = plan.formattedAmount?.trim()?.takeIf { it.isNotBlank() } ?: formatBrl(amount)
+            val discAmount = plan.discountedAmount?.takeIf { it > 0.0 } ?: (amount * 0.5)
+            val discFormatted = plan.formattedDiscountedAmount?.trim()?.takeIf { it.isNotBlank() } ?: formatBrl(discAmount)
+            val upsell = parsed.upsell
             val updated = CinePlanInfo(
                 id = plan.id?.trim()?.takeIf { it.isNotBlank() } ?: _planInfo.value.id,
                 amount = amount,
                 formattedPrice = formatted,
+                discountedAmount = discAmount,
+                formattedDiscountedPrice = discFormatted,
+                discountPercent = plan.discountPercent ?: 50,
+                standardMaxProfiles = plan.standardMaxProfiles ?: 4,
+                vipMaxProfiles = plan.vipMaxProfiles ?: 8,
+                upsellEnabled = upsell?.enabled == true && (upsell.amount ?: 0.0) > 0.0,
+                upsellId = upsell?.id?.trim()?.takeIf { it.isNotBlank() },
+                upsellName = upsell?.name?.trim()?.takeIf { it.isNotBlank() },
+                upsellBadge = upsell?.badge?.trim()?.takeIf { it.isNotBlank() },
+                upsellDescription = upsell?.description?.trim()?.takeIf { it.isNotBlank() },
+                upsellAmount = upsell?.amount ?: 0.0,
+                formattedUpsellAmount = upsell?.formattedAmount?.trim()?.takeIf { it.isNotBlank() }
+                    ?: upsell?.amount?.takeIf { it > 0.0 }?.let(::formatBrl),
             )
             _planInfo.value = updated
             updated
@@ -225,6 +368,12 @@ internal object CineAuthClient {
                     trialExpiresAtEpochMs = parsed.trialExpiresAtMs,
                     trialDaysRemaining = parsed.trialDaysRemaining,
                     isPaidUpgraded = parsed.isPaid && boundEmail == resolvedEmail,
+                    referralCode = parsed.referralCode,
+                    referralUsesCount = parsed.referralUsesCount,
+                    discountPercent = parsed.discountPercent,
+                    vipUnlocked = parsed.vipUnlocked,
+                    effectiveAmount = parsed.effectiveAmount,
+                    formattedEffectiveAmount = parsed.formattedEffectiveAmount,
                 ),
             )
         } else if (parsed.isPaid && resolvedEmail.isNotBlank()) {
@@ -241,6 +390,16 @@ internal object CineAuthClient {
             trialExpiresAtMs = parsed.trialExpiresAtMs,
             trialDaysRemaining = parsed.trialDaysRemaining,
             boundTrialEmail = boundEmail,
+            referralCode = parsed.referralCode,
+            referredByCode = parsed.referredByCode,
+            referralUsesCount = parsed.referralUsesCount,
+            discountPercent = parsed.discountPercent,
+            hasDiscount = parsed.hasDiscount,
+            vipUnlocked = parsed.vipUnlocked,
+            upsellUnlocked = parsed.upsellUnlocked,
+            maxProfiles = parsed.maxProfiles,
+            effectiveAmount = parsed.effectiveAmount,
+            formattedEffectiveAmount = parsed.formattedEffectiveAmount,
         )
     }
 
@@ -275,6 +434,12 @@ internal object CineAuthClient {
                 trialExpiresAtEpochMs = parsed.trialExpiresAtMs,
                 trialDaysRemaining = parsed.trialDaysRemaining,
                 isPaidUpgraded = parsed.isPaid,
+                referralCode = parsed.referralCode,
+                referralUsesCount = parsed.referralUsesCount,
+                discountPercent = parsed.discountPercent,
+                vipUnlocked = parsed.vipUnlocked,
+                effectiveAmount = parsed.effectiveAmount,
+                formattedEffectiveAmount = parsed.formattedEffectiveAmount,
             ),
         )
         CheckEmailResult(
@@ -288,6 +453,16 @@ internal object CineAuthClient {
             trialExpiresAtMs = parsed.trialExpiresAtMs,
             trialDaysRemaining = parsed.trialDaysRemaining,
             boundTrialEmail = boundEmail,
+            referralCode = parsed.referralCode,
+            referredByCode = parsed.referredByCode,
+            referralUsesCount = parsed.referralUsesCount,
+            discountPercent = parsed.discountPercent,
+            hasDiscount = parsed.hasDiscount,
+            vipUnlocked = parsed.vipUnlocked,
+            upsellUnlocked = parsed.upsellUnlocked,
+            maxProfiles = parsed.maxProfiles,
+            effectiveAmount = parsed.effectiveAmount,
+            formattedEffectiveAmount = parsed.formattedEffectiveAmount,
         )
     }
 
@@ -364,6 +539,12 @@ internal object CineAuthClient {
                     trialExpiresAtEpochMs = parsed.user.trialExpiresAtMs,
                     trialDaysRemaining = parsed.user.trialDaysRemaining,
                     isPaidUpgraded = false,
+                    referralCode = parsed.user.referralCode,
+                    referralUsesCount = parsed.user.referralUsesCount,
+                    discountPercent = parsed.user.discountPercent,
+                    vipUnlocked = parsed.user.vipUnlocked,
+                    effectiveAmount = parsed.user.effectiveAmount,
+                    formattedEffectiveAmount = parsed.user.formattedEffectiveAmount,
                 ),
             )
         } else {
@@ -381,6 +562,16 @@ internal object CineAuthClient {
                 trialExpiresAt = parsed.user.trialExpiresAt,
                 trialExpiresAtMs = parsed.user.trialExpiresAtMs,
                 trialDaysRemaining = parsed.user.trialDaysRemaining,
+                referralCode = parsed.user.referralCode,
+                referredByCode = parsed.user.referredByCode,
+                referralUsesCount = parsed.user.referralUsesCount,
+                discountPercent = parsed.user.discountPercent,
+                hasDiscount = parsed.user.hasDiscount,
+                vipUnlocked = parsed.user.vipUnlocked,
+                upsellUnlocked = parsed.user.upsellUnlocked,
+                maxProfiles = parsed.user.maxProfiles,
+                effectiveAmount = parsed.user.effectiveAmount,
+                formattedEffectiveAmount = parsed.user.formattedEffectiveAmount,
             ),
         )
     }
@@ -389,13 +580,16 @@ internal object CineAuthClient {
         email: String,
         password: String,
         isTrial: Boolean = false,
+        referralCode: String? = null,
     ): Result<CineAuthSuccess> = runCatching {
         val normalized = email.trim().lowercase()
         val deviceId = AuthStorage.loadDeviceFingerprint()
+        val cleanCode = referralCode?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
         val payload = buildJsonObject {
             put("email", normalized)
             put("password", password)
             put("isTrial", isTrial)
+            if (cleanCode != null) put("referralCode", cleanCode)
             if (deviceId.isNotBlank()) put("deviceId", deviceId)
         }.toString()
 
@@ -437,6 +631,85 @@ internal object CineAuthClient {
             statusCode = response.status.value,
             fallbackEmail = normalized,
             defaultError = "Gmail ou senha incorretos ou pagamento não encontrado.",
+        )
+    }
+
+    suspend fun validateReferralCode(
+        code: String,
+        email: String? = null,
+    ): Result<ReferralValidationResult> = runCatching {
+        val cleanCode = code.trim().uppercase()
+        val deviceId = AuthStorage.loadDeviceFingerprint()
+        val payload = buildJsonObject {
+            put("code", cleanCode)
+            email?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { put("email", it) }
+            if (deviceId.isNotBlank()) put("deviceId", deviceId)
+        }.toString()
+        val response = http.post("${CineBackendConfig.baseUrl}/api/referral/validate") {
+            timeout {
+                connectTimeoutMillis = 4_000
+                socketTimeoutMillis = 5_000
+                requestTimeoutMillis = 5_000
+            }
+            header("Content-Type", "application/json")
+            header("Accept", "application/json")
+            setBody(payload)
+        }
+        val rawBody = readBoundedResponseBody(response.bodyAsChannel(), response.contentLength())
+        val parsed = json.decodeFromString<ReferralValidateApiResponse>(rawBody)
+        if (response.status.value !in 200..299 || !parsed.ok) {
+            throw CineAuthException(parsed.code, parsed.error ?: "Código de indicação inválido.")
+        }
+        ReferralValidationResult(
+            referralCode = parsed.referralCode.ifBlank { cleanCode },
+            discountPercent = parsed.discountPercent,
+            effectiveAmount = parsed.effectiveAmount,
+            formattedEffectiveAmount = parsed.formattedEffectiveAmount,
+            message = parsed.message ?: "Código válido! 50% OFF (${parsed.formattedEffectiveAmount}) + VIP liberado.",
+            alreadyApplied = parsed.alreadyApplied,
+        )
+    }
+
+    suspend fun applyReferralCode(
+        code: String,
+        email: String,
+    ): Result<ReferralApplyResult> = runCatching {
+        val cleanCode = code.trim().uppercase()
+        val cleanEmail = email.trim().lowercase()
+        val deviceId = AuthStorage.loadDeviceFingerprint()
+        val payload = buildJsonObject {
+            put("code", cleanCode)
+            put("email", cleanEmail)
+            if (deviceId.isNotBlank()) put("deviceId", deviceId)
+        }.toString()
+        val response = http.post("${CineBackendConfig.baseUrl}/api/referral/apply") {
+            timeout {
+                connectTimeoutMillis = 5_000
+                socketTimeoutMillis = 6_000
+                requestTimeoutMillis = 6_000
+            }
+            header("Content-Type", "application/json")
+            header("Accept", "application/json")
+            setBody(payload)
+        }
+        val rawBody = readBoundedResponseBody(response.bodyAsChannel(), response.contentLength())
+        val parsed = json.decodeFromString<ReferralApplyApiResponse>(rawBody)
+        if (response.status.value !in 200..299 || !parsed.ok) {
+            throw CineAuthException(parsed.code, parsed.error ?: "Não foi possível aplicar o código de indicação.")
+        }
+        val summary = parsed.referral
+        ReferralApplyResult(
+            code = summary?.referredByCode ?: cleanCode,
+            message = parsed.message ?: "Código aplicado com sucesso! 50% OFF e VIP liberados.",
+            referralCode = summary?.referralCode,
+            referredByCode = summary?.referredByCode,
+            referralUsesCount = summary?.referralUsesCount ?: 0,
+            discountPercent = summary?.discountPercent ?: 50,
+            hasDiscount = summary?.hasDiscount ?: true,
+            vipUnlocked = summary?.vipUnlocked ?: true,
+            maxProfiles = summary?.maxProfiles ?: 8,
+            effectiveAmount = summary?.effectiveAmount ?: 50.0,
+            formattedEffectiveAmount = summary?.formattedEffectiveAmount ?: "R$ 50,00",
         )
     }
 

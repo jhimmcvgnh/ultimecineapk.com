@@ -17,6 +17,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.auth.AuthStorage
 import com.nuvio.app.core.auth.CineAuthClient
 import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.coroutines.delay
@@ -52,6 +55,9 @@ private data class CreatePixRequestDto(
     val name: String,
     val email: String,
     val phone: String,
+    val referralCode: String? = null,
+    val deviceId: String? = null,
+    val upsellSelected: Boolean = false,
 )
 
 @Serializable
@@ -60,6 +66,7 @@ private data class CreatePixPaymentDto(
     val status: String = "pending",
     val email: String = "",
     val name: String = "",
+    val formattedAmount: String = "",
     val qrCode: String = "",
     val qrCodeBase64: String = "",
 )
@@ -92,16 +99,28 @@ internal fun MercadoPagoPixInlineSection(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val planInfo by CineAuthClient.planInfo.collectAsStateWithLifecycle()
-    val priceLabel = planInfo.formattedPrice
     var modalOpen by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var email by remember(prefillEmail) { mutableStateOf(prefillEmail) }
     var phone by remember { mutableStateOf("") }
+    var referralCode by remember { mutableStateOf("") }
+    var referralValidPrice by remember { mutableStateOf<String?>(null) }
+    var referralInfo by remember { mutableStateOf<String?>(null) }
+    var upsellSelected by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var activePayment by remember { mutableStateOf<CreatePixPaymentDto?>(null) }
     var isApproved by remember { mutableStateOf(false) }
     var copiedFeedback by remember { mutableStateOf(false) }
+
+    val baseDisplayPrice = referralValidPrice ?: planInfo.formattedPrice
+    val effectivePayAmount = (if (referralValidPrice != null) planInfo.discountedAmount else planInfo.amount) +
+        (if (upsellSelected && planInfo.upsellEnabled) planInfo.upsellAmount else 0.0)
+    val priceLabel = if (upsellSelected && planInfo.upsellEnabled) {
+        com.nuvio.app.core.auth.formatBrl(effectivePayAmount)
+    } else {
+        baseDisplayPrice
+    }
 
     val cleanBaseUrl = remember(backendBaseUrl) {
         backendBaseUrl.trim().removeSuffix("/").ifBlank { "http://10.0.2.2:3333" }
@@ -183,8 +202,9 @@ internal fun MercadoPagoPixInlineSection(
 
                     activePayment != null -> {
                         val pay = activePayment!!
+                        val payAmtLabel = pay.formattedAmount.ifBlank { priceLabel }
                         Text(
-                            text = "PIX de $priceLabel gerado para ${pay.email}",
+                            text = "PIX de $payAmtLabel gerado para ${pay.email}",
                             color = AuthTextPrimary,
                             fontSize = (13.5f * scale).sp,
                             fontWeight = FontWeight.SemiBold,
@@ -259,6 +279,101 @@ internal fun MercadoPagoPixInlineSection(
                             keyboardType = KeyboardType.Phone,
                             scale = scale,
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                PixInlineInputField(
+                                    value = referralCode,
+                                    onValueChange = {
+                                        referralCode = it.uppercase()
+                                        referralValidPrice = null
+                                        referralInfo = null
+                                        errorMessage = null
+                                    },
+                                    placeholder = "Código 50% OFF (opcional)",
+                                    scale = scale,
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    val clean = referralCode.trim().uppercase()
+                                    if (clean.length < 4) {
+                                        errorMessage = "Digite um código válido (ex: CINE-7K4M9)."
+                                        return@Button
+                                    }
+                                    scope.launch {
+                                        val res = CineAuthClient.validateReferralCode(clean, email.trim().lowercase().takeIf { it.isNotBlank() })
+                                        if (res.isSuccess) {
+                                            val ok = res.getOrThrow()
+                                            referralValidPrice = ok.formattedEffectiveAmount
+                                            referralInfo = "✓ 50% OFF (${ok.formattedEffectiveAmount}) + VIP liberado!"
+                                            errorMessage = null
+                                        } else {
+                                            referralValidPrice = null
+                                            referralInfo = null
+                                            errorMessage = res.exceptionOrNull()?.message ?: "Código inválido."
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF1D4ED8),
+                                    contentColor = Color.White,
+                                ),
+                            ) {
+                                Text("Aplicar", fontSize = (12f * scale).sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        referralInfo?.let { msg ->
+                            Text(
+                                text = msg,
+                                color = Color(0xFF4ADE80),
+                                fontSize = (11.5f * scale).sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (planInfo.upsellEnabled && !planInfo.upsellName.isNullOrBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF152248))
+                                    .border(
+                                        1.dp,
+                                        if (upsellSelected) Color(0xFF38BDF8) else AuthFieldBorder,
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .clickable { upsellSelected = !upsellSelected }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Checkbox(
+                                    checked = upsellSelected,
+                                    onCheckedChange = { upsellSelected = it },
+                                    colors = CheckboxDefaults.colors(checkedColor = Color(0xFF38BDF8)),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${planInfo.upsellName} (+ ${planInfo.formattedUpsellAmount ?: ""})",
+                                        color = Color.White,
+                                        fontSize = (12f * scale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    planInfo.upsellDescription?.let { desc ->
+                                        Text(
+                                            text = desc,
+                                            color = AuthTextSecondary,
+                                            fontSize = (10.5f * scale).sp,
+                                            lineHeight = (14f * scale).sp,
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         errorMessage?.let { msg ->
                             Text(
@@ -295,6 +410,9 @@ internal fun MercadoPagoPixInlineSection(
                                                 name = cleanName,
                                                 email = cleanEmail,
                                                 phone = cleanPhone,
+                                                referralCode = referralCode.trim().uppercase().takeIf { it.isNotBlank() },
+                                                deviceId = AuthStorage.loadDeviceFingerprint().takeIf { it.isNotBlank() },
+                                                upsellSelected = upsellSelected,
                                             ),
                                         )
                                         val response = httpRequestRaw(
