@@ -105,8 +105,8 @@ internal fun GlassRibbonsBackground(
 
 /**
  * High-fidelity Compose Canvas fallback for Android API < 33, iOS, and Robolectric tests.
- * Draws waving cylindrical vertical glass ribbons with luminous cobalt/sapphire refracted waves
- * and crisp glass shoulder highlights.
+ * Draws waving cylindrical vertical glass ribbons with soft ambient dark-blue glow
+ * and smooth curved glass highlights (without sharp background rays).
  */
 @Composable
 internal fun GlassRibbonsFallbackCanvas(
@@ -117,7 +117,7 @@ internal fun GlassRibbonsFallbackCanvas(
 ) {
     val ribbonPath = remember { Path() }
     val seamPath = remember { Path() }
-    val wavePath = remember { Path() }
+    val innerGlowPath = remember { Path() }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
@@ -128,57 +128,26 @@ internal fun GlassRibbonsFallbackCanvas(
 
         val colCount = columns.toInt().coerceIn(4, 9)
         val colWidth = w / colCount.toFloat()
-        val steps = 22
+        val steps = 24
         val t = time
 
         fun bendOffsetPx(ny: Float): Float {
             val yUp = 1f - ny
-            val bend = 0.18 * sin(yUp * 2.1 + t * 0.35) + 0.06 * sin(yUp * 5.3 - t * 0.5)
+            val bend = 0.14 * sin(yUp * 2.1 + t * 0.35) + 0.045 * sin(yUp * 5.3 - t * 0.5)
             return (bend * h).toFloat()
         }
 
-        // Background luminous moving blue light waves before glass lens splitting
-        for (waveIdx in 0 until 3) {
-            val fi = waveIdx.toFloat()
-            wavePath.reset()
-            for (s in 0..28) {
-                val nx = s / 28f
-                val px = nx * (w / h)
-                val wy = 0.5 + 0.30 * sin(px * (0.9 + fi * 0.35) + t * (0.21 + fi * 0.07) + fi * 2.1) +
-                    0.11 * sin(px * 2.7 - t * 0.3 + fi)
-                val x = nx * w
-                val y = (1f - wy.toFloat()) * h
-                if (s == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
-            }
-            val waveAlpha = (1f - fi * 0.20f)
-            drawPath(
-                path = wavePath,
-                color = palette.deep.copy(alpha = 0.52f * waveAlpha),
-                style = Stroke(width = h * 0.14f, cap = StrokeCap.Round),
-            )
-            drawPath(
-                path = wavePath,
-                color = palette.glow.copy(alpha = 0.42f * waveAlpha),
-                style = Stroke(width = h * 0.055f, cap = StrokeCap.Round),
-            )
-            drawPath(
-                path = wavePath,
-                color = Color(0xFFDCEBFF).copy(alpha = 0.24f * waveAlpha),
-                style = Stroke(width = h * 0.014f, cap = StrokeCap.Round),
-            )
-        }
-
-        // Ambient drifting cobalt orbs behind the ribbons
-        for (i in 0 until 3) {
+        // Soft drifting cobalt ambient glows behind the glass ribbons (no sharp rays)
+        for (i in 0 until 4) {
             val fi = i.toFloat()
-            val cx = w * (0.5f + 0.36f * sin(t * 0.13 + fi * 2.4).toFloat())
-            val cy = h * (0.5f - 0.32f * cos(t * 0.11 + fi * 1.7).toFloat())
-            val radius = maxOf(w, h) * 0.36f
+            val cx = w * (0.5f + 0.38f * sin(t * 0.13 + fi * 1.9).toFloat())
+            val cy = h * (0.5f - 0.34f * cos(t * 0.11 + fi * 1.6).toFloat())
+            val radius = maxOf(w, h) * 0.52f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        palette.glow.copy(alpha = 0.28f),
-                        palette.deep.copy(alpha = 0.16f),
+                        palette.glow.copy(alpha = 0.24f),
+                        palette.deep.copy(alpha = 0.18f),
                         Color.Transparent,
                     ),
                     center = Offset(cx, cy),
@@ -189,7 +158,7 @@ internal fun GlassRibbonsFallbackCanvas(
             )
         }
 
-        // Curved cylindrical glass ribbons with bright shoulder edges & dark seams
+        // Curved cylindrical glass ribbons whose shading follows each ribbon's exact S-curve
         for (col in -1..(colCount + 1)) {
             val baseLeft = col * colWidth
             val baseRight = (col + 1) * colWidth
@@ -209,28 +178,35 @@ internal fun GlassRibbonsFallbackCanvas(
             }
             ribbonPath.close()
 
-            val midBend = bendOffsetPx(0.5f)
-            val leftMidX = baseLeft - midBend
-            val rightMidX = baseRight - midBend
-            val pulse = 0.55f + 0.45f * sin(t * 0.45 + col * 1.15).toFloat()
+            val pulse = 0.55f + 0.45f * sin(t * 0.42 + col * 1.15).toFloat()
 
-            // Cylindrical glass shading across ribbon width
+            // Subtle dark glass body tint per ribbon
             drawPath(
                 path = ribbonPath,
-                brush = Brush.horizontalGradient(
-                    0.0f to palette.ground.copy(alpha = 0.72f),
-                    0.10f to palette.glow.copy(alpha = 0.20f + 0.16f * pulse),
-                    0.24f to palette.deep.copy(alpha = 0.14f),
-                    0.50f to palette.ground.copy(alpha = 0.44f),
-                    0.76f to palette.deep.copy(alpha = 0.18f),
-                    0.90f to palette.glow.copy(alpha = 0.24f + 0.18f * pulse),
-                    1.0f to palette.ground.copy(alpha = 0.78f),
-                    startX = leftMidX,
-                    endX = rightMidX,
-                ),
+                color = palette.ground.copy(alpha = 0.46f - 0.10f * pulse),
             )
 
-            // Specular ribbon shoulder highlight + crisp dark glass gap seam
+            // Soft curved cobalt shoulder glow following the exact ribbon curve
+            innerGlowPath.reset()
+            val shoulderOffset = colWidth * 0.14f
+            for (s in 0..steps) {
+                val ny = s / steps.toFloat()
+                val x = baseLeft + shoulderOffset - bendOffsetPx(ny)
+                val y = ny * h
+                if (s == 0) innerGlowPath.moveTo(x, y) else innerGlowPath.lineTo(x, y)
+            }
+            drawPath(
+                path = innerGlowPath,
+                color = palette.deep.copy(alpha = 0.34f + 0.14f * pulse),
+                style = Stroke(width = colWidth * 0.34f, cap = StrokeCap.Round),
+            )
+            drawPath(
+                path = innerGlowPath,
+                color = palette.glow.copy(alpha = 0.16f + 0.10f * pulse),
+                style = Stroke(width = colWidth * 0.12f, cap = StrokeCap.Round),
+            )
+
+            // Crisp dark glass seam + soft specular edge line
             seamPath.reset()
             for (s in 0..steps) {
                 val ny = s / steps.toFloat()
@@ -240,17 +216,17 @@ internal fun GlassRibbonsFallbackCanvas(
             }
             drawPath(
                 path = seamPath,
-                color = palette.glow.copy(alpha = 0.26f + 0.12f * pulse),
-                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round),
+                color = palette.glow.copy(alpha = 0.22f + 0.10f * pulse),
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
             )
             drawPath(
                 path = seamPath,
-                color = Color(0xFFE0F2FE).copy(alpha = 0.14f),
-                style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round),
+                color = Color(0xFFDCEBFF).copy(alpha = 0.11f),
+                style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round),
             )
             drawPath(
                 path = seamPath,
-                color = palette.ground.copy(alpha = 0.92f),
+                color = palette.ground.copy(alpha = 0.94f),
                 style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
             )
         }

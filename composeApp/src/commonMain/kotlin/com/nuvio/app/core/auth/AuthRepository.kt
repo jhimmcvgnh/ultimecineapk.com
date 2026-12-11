@@ -100,7 +100,7 @@ object AuthRepository {
                 _state.value = AuthState.Unauthenticated
                 scope.launch {
                     clearLocalSessionAfterRemoteInvalidation()
-                    _error.value = "Seu teste grátis de 20 dias terminou! Para voltar a assistir, realize o pagamento de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o Gmail ${initialHostSession.email}."
+                    _error.value = "Seu teste grátis de 30 dias terminou! Para voltar a assistir, realize o pagamento de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o Gmail ${initialHostSession.email}."
                 }
             } else {
                 _state.value = AuthState.Authenticated(
@@ -248,7 +248,7 @@ object AuthRepository {
             )
             refreshDeviceTrialLock()
             clearLocalSessionAfterRemoteInvalidation()
-            _error.value = "Seu teste grátis de 20 dias terminou! Para voltar a assistir, realize o pagamento único de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o Gmail ${saved.email}."
+            _error.value = "Seu teste grátis de 30 dias terminou! Para voltar a assistir, realize o pagamento único de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o Gmail ${saved.email}."
             return false
         }
         return validateRemoteSession(
@@ -276,7 +276,7 @@ object AuthRepository {
             refreshDeviceTrialLock()
             if (check == null || !check.entitlementActive) {
                 clearLocalSessionAfterRemoteInvalidation()
-                _error.value = "Seu teste grátis de 20 dias para $email encerrou! Para voltar a assistir, realize o pagamento único de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o Gmail $email."
+                _error.value = "Seu teste grátis de 30 dias para $email encerrou! Para voltar a assistir, realize o pagamento único de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o Gmail $email."
                 return false
             }
         }
@@ -307,7 +307,7 @@ object AuthRepository {
                 clearLocalSessionAfterRemoteInvalidation()
                 refreshDeviceTrialLock()
                 _error.value = if (info.isTrialExpired) {
-                    "Seu teste grátis de 20 dias para $email encerrou! Para voltar a assistir e consumir conteúdos, realize o pagamento único de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o mesmo Gmail ($email)."
+                    "Seu teste grátis de 30 dias para $email encerrou! Para voltar a assistir e consumir conteúdos, realize o pagamento único de ${CineAuthClient.currentFormattedPrice()} no site oficial usando obrigatoriamente o mesmo Gmail ($email)."
                 } else {
                     "Acesso negado: Este Gmail ($email) não possui pagamento aprovado de ${CineAuthClient.currentFormattedPrice()}."
                 }
@@ -427,7 +427,7 @@ object AuthRepository {
         if (backendResult.isFailure) {
             val ex = backendResult.exceptionOrNull()
             val msg = ex?.message ?: if (isTrial) {
-                "Não foi possível ativar o teste grátis de 20 dias neste dispositivo."
+                "Não foi possível ativar o teste grátis de 30 dias neste dispositivo."
             } else {
                 "Acesso negado: O Gmail $normalizedEmail não possui pagamento PIX de ${CineAuthClient.currentFormattedPrice()} aprovado."
             }

@@ -503,7 +503,7 @@ fun AuthScreen(
         localError = null
         AuthRepository.clearError()
         if (isTrialExpired && !lockedTrialEmail.isNullOrBlank()) {
-            localError = "Seu período de 20 dias do Teste Grátis ($lockedTrialEmail) já terminou! Realize o pagamento de $authViewPriceLabel no site usando obrigatoriamente o Gmail $lockedTrialEmail."
+            localError = "Seu período de 30 dias do Teste Grátis ($lockedTrialEmail) já terminou! Realize o pagamento de $authViewPriceLabel no site usando obrigatoriamente o Gmail $lockedTrialEmail."
             return
         }
         verifiedPaidEmail = null
@@ -623,7 +623,7 @@ fun AuthScreen(
             return
         }
         if (isSignUp && isTrialFlow && !cleanEmail.endsWith("@gmail.com")) {
-            localError = "Para ativar o Teste Grátis de 20 dias, informe obrigatoriamente um endereço @gmail.com."
+            localError = "Para ativar o Teste Grátis de 30 dias, informe obrigatoriamente um endereço @gmail.com."
             return
         }
         if (isSignUp && isTrialFlow && !lockedTrialEmail.isNullOrBlank() && !cleanEmail.equals(lockedTrialEmail, ignoreCase = true)) {

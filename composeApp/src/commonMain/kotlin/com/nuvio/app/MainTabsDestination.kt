@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -99,6 +100,12 @@ internal fun MainTabsDestination(
                 label = stringResource(Res.string.compose_nav_library),
             ),
             FloatingNavigationItem(
+                selected = selectedTab == AppScreenTab.Referral,
+                onClick = { onTabSelected(AppScreenTab.Referral) },
+                icon = Icons.Rounded.CardGiftcard,
+                label = "Indicar",
+            ),
+            FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Settings,
                 onClick = { onTabSelected(AppScreenTab.Settings) },
                 label = stringResource(Res.string.compose_nav_profile),
@@ -143,6 +150,12 @@ internal fun MainTabsDestination(
                             contentDescription = stringResource(Res.string.compose_nav_library),
                         )
                         NavItem(
+                            selected = selectedTab == AppScreenTab.Referral,
+                            onClick = { onTabSelected(AppScreenTab.Referral) },
+                            icon = Icons.Rounded.CardGiftcard,
+                            contentDescription = "Indicar",
+                        )
+                        NavItem(
                             selected = selectedTab == AppScreenTab.Settings,
                             onClick = { onTabSelected(AppScreenTab.Settings) },
                         ) {
@@ -178,7 +191,7 @@ internal fun MainTabsDestination(
                 if (isTabletLayout && !useNativeBottomTabs) {
                     val tabletNavBarScrollState = remember { NuvioNavBarScrollState().apply { collapse() } }
                     FloatingNavigationBar(
-                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 416.dp),
+                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 480.dp),
                         scrollState = tabletNavBarScrollState,
                         hazeState = navBarHazeState,
                         contentPadding = PaddingValues(

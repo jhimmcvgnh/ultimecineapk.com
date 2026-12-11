@@ -604,7 +604,7 @@ internal object CineAuthClient {
             statusCode = response.status.value,
             fallbackEmail = normalized,
             defaultError = if (isTrial) {
-                "Não foi possível ativar o teste grátis de 20 dias neste dispositivo."
+                "Não foi possível ativar o teste grátis de 30 dias neste dispositivo."
             } else {
                 "Não foi possível criar sua conta. Verifique se o PIX foi aprovado."
             },

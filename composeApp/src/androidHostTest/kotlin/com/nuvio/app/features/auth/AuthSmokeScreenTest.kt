@@ -18,6 +18,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.auth.CinePlanInfo
+import com.nuvio.app.core.auth.SavedHostSession
+import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.features.referral.ReferralHubContent
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,7 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 34], qualifiers = "w600dp-h960dp")
+@Config(sdk = [28, 34], qualifiers = "w600dp-h1120dp")
 class AuthSmokeScreenTest {
 
     @get:Rule
@@ -65,7 +69,7 @@ class AuthSmokeScreenTest {
 
         composeRule.setContent {
             MaterialTheme {
-                Box(modifier = Modifier.size(440.dp, 860.dp)) {
+                Box(modifier = Modifier.size(440.dp, 980.dp)) {
                     AppPaywallPreCheckoutSection(
                         metrics = LargeAuthFormMetrics,
                         scale = 1f,
@@ -92,8 +96,12 @@ class AuthSmokeScreenTest {
         composeRule.onNodeWithText("⚡ Pagar R$ 29,00 no Site e Liberar").assertIsDisplayed().performClick()
         assertTrue(checkoutClicked)
 
-        composeRule.onNodeWithText("🎁 Teste Grátis de 20 Dias (Criar Conta)").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("🎁 Teste Grátis de 30 Dias (Criar Conta)").assertIsDisplayed().performClick()
         assertTrue(trialClicked)
+
+        composeRule.onNodeWithText(
+            "💡 Dica: inicie o teste grátis de 30 dias e recomende 1 amigo dentro do app para pagar metade do preço (R$ 50,00 no lugar de R$ 29,00) + VIP e brinde grátis quando for assinar.",
+        ).assertIsDisplayed()
 
         composeRule.onNodeWithText("Já possui conta e senha cadastradas? Fazer Login").assertIsDisplayed().performClick()
         assertTrue(loginClicked)
@@ -105,7 +113,7 @@ class AuthSmokeScreenTest {
 
         composeRule.setContent {
             MaterialTheme {
-                Box(modifier = Modifier.size(440.dp, 860.dp)) {
+                Box(modifier = Modifier.size(440.dp, 980.dp)) {
                     AppPaywallPreCheckoutSection(
                         metrics = LargeAuthFormMetrics,
                         scale = 1f,
@@ -128,7 +136,7 @@ class AuthSmokeScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("⏳ TESTE GRÁTIS DE 20 DIAS ENCERRADO").assertIsDisplayed()
+        composeRule.onNodeWithText("⏳ TESTE GRÁTIS DE 30 DIAS ENCERRADO").assertIsDisplayed()
         composeRule.onNodeWithText("⚡ Pagar R$ 29,00 no Site e Liberar").assertIsDisplayed().performClick()
         assertTrue(checkoutClicked)
     }
@@ -243,8 +251,8 @@ class AuthSmokeScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Teste Grátis • 20 Dias").assertIsDisplayed()
-        composeRule.onNodeWithText("Ativar Teste Grátis de 20 Dias").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Teste Grátis • 30 Dias").assertIsDisplayed()
+        composeRule.onNodeWithText("Ativar Teste Grátis de 30 Dias").assertIsDisplayed().performClick()
         assertEquals(1, trialSubmitted)
     }
 
@@ -466,5 +474,46 @@ class AuthSmokeScreenTest {
         assertTrue(selectedLogin)
         composeRule.onNodeWithText("Pagamento").assertIsDisplayed().performClick()
         assertEquals(false, selectedLogin)
+    }
+
+    @Test
+    fun referralHubContent_displaysCodeTutorialAndTriggersShareCopy() {
+        var copiedCode = ""
+        var copiedMessageFor = ""
+
+        composeRule.setContent {
+            NuvioTheme {
+                ReferralHubContent(
+                    session = SavedHostSession(
+                        userId = "u1",
+                        email = "cliente@gmail.com",
+                        isTrial = true,
+                        trialDaysRemaining = 29,
+                        referralCode = "CINE-7K4M9",
+                        referralUsesCount = 0,
+                        discountPercent = 0,
+                    ),
+                    planInfo = CinePlanInfo(),
+                    friendCodeInput = "",
+                    isApplyingCode = false,
+                    isRefreshing = false,
+                    feedbackMessage = null,
+                    feedbackIsError = false,
+                    onFriendCodeChange = {},
+                    onCopyCode = { copiedCode = it },
+                    onCopyInviteMessage = { copiedMessageFor = it },
+                    onRefreshStatus = {},
+                    onApplyFriendCode = {},
+                    onOpenCheckout = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Indicar e Ganhar").assertIsDisplayed()
+        composeRule.onNodeWithText("CINE-7K4M9").assertIsDisplayed()
+        composeRule.onNodeWithText("Copiar").performClick()
+        assertEquals("CINE-7K4M9", copiedCode)
+        composeRule.onNodeWithText("Copiar Mensagem Pronta para Divulgar").performClick()
+        assertEquals("CINE-7K4M9", copiedMessageFor)
     }
 }

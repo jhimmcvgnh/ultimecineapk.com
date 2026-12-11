@@ -79,7 +79,7 @@ internal fun AppPaywallPreCheckoutSection(
         ) {
             Text(
                 text = if (isTrialExpired) {
-                    "⏳ TESTE GRÁTIS DE 20 DIAS ENCERRADO"
+                    "⏳ TESTE GRÁTIS DE 30 DIAS ENCERRADO"
                 } else {
                     "🔒 ACESSO EXCLUSIVO • PAGAMENTO ÚNICO"
                 },
@@ -112,7 +112,7 @@ internal fun AppPaywallPreCheckoutSection(
 
         Text(
             text = if (isTrialExpired && !lockedTrialEmail.isNullOrBlank()) {
-                "Os 20 dias grátis de $lockedTrialEmail terminaram. Conclua o pagamento único de $priceLabel usando este mesmo Gmail."
+                "Os 30 dias grátis de $lockedTrialEmail terminaram. Conclua o pagamento único de $priceLabel usando este mesmo Gmail."
             } else {
                 "Filmes, séries, canais ao vivo em 4K e Sala Cinema 3D com pagamento único sem mensalidade."
             },
@@ -140,9 +140,31 @@ internal fun AppPaywallPreCheckoutSection(
                 verticalArrangement = Arrangement.spacedBy(7.dp * scale),
             ) {
                 PaywallBenefitItem("Pagamento Único de $priceLabel (Sem mensalidade)", scale)
-                PaywallBenefitItem("Teste Grátis de 20 dias no App (1 conta por aparelho)", scale)
+                PaywallBenefitItem("Teste Grátis de 30 dias no App (1 conta por aparelho)", scale)
                 PaywallBenefitItem("Canais Ao Vivo 4K, Filmes, Séries e Sala Cinema 3D", scale)
                 PaywallBenefitItem("Liberação automática após o PIX no site", scale)
+            }
+        }
+
+        if (!hasReferralDiscount && !isTrialExpired && !isWaitingPayment) {
+            Spacer(modifier = Modifier.height(10.dp * scale))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF0B1C3A).copy(alpha = 0.58f),
+                border = BorderStroke(1.dp, AuthAccentBlueSoft.copy(alpha = 0.24f)),
+            ) {
+                Text(
+                    text = "💡 Dica: inicie o teste grátis de 30 dias e recomende 1 amigo dentro do app para pagar metade do preço ($discountedPriceLabel no lugar de $anchorPriceLabel) + VIP e brinde grátis quando for assinar.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = Color(0xFFBFDBFE).copy(alpha = 0.90f),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = (11.5f * scale).sp,
+                        lineHeight = (16.5f * scale).sp,
+                    ),
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.padding(horizontal = 14.dp * scale, vertical = 10.dp * scale),
+                )
             }
         }
 
@@ -408,7 +430,7 @@ internal fun AppPaywallPreCheckoutSection(
                     text = if (!lockedTrialEmail.isNullOrBlank()) {
                         "🎁 Entrar no Teste Grátis ($lockedTrialEmail)"
                     } else {
-                        "🎁 Teste Grátis de 20 Dias (Criar Conta)"
+                        "🎁 Teste Grátis de 30 Dias (Criar Conta)"
                     },
                     leadingIcon = Icons.Rounded.CardGiftcard,
                     primary = false,

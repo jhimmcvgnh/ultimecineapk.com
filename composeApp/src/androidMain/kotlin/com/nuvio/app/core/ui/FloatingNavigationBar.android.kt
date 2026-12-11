@@ -83,7 +83,9 @@ internal actual fun FloatingNavigationBar(
     val currentIsRtl by rememberUpdatedState(isRtl)
     val density = LocalDensity.current
     val trackHeight = 48.dp + (if (compactSize) 8.dp else 16.dp) * labelFraction
-    val horizontalPadding = 58.dp - 30.dp * labelFraction
+    val expandedHorizontalPadding = if (items.size >= 5) 14.dp else 28.dp
+    val collapsedHorizontalPadding = if (items.size >= 5) 38.dp else 58.dp
+    val horizontalPadding = collapsedHorizontalPadding - (collapsedHorizontalPadding - expandedHorizontalPadding) * labelFraction
 
     LaunchedEffect(visualSelectedIndex, items.size) {
         motion.select(visualSelectedIndex)
@@ -108,7 +110,7 @@ internal actual fun FloatingNavigationBar(
     ) {
         Box(
             modifier = Modifier
-                .widthIn(max = 400.dp)
+                .widthIn(max = if (items.size >= 5) 460.dp else 400.dp)
                 .fillMaxWidth()
                 .height(trackHeight)
                 .onSizeChanged {

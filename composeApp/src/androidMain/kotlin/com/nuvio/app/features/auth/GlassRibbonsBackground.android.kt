@@ -20,22 +20,16 @@ uniform float3 uGround;
 float light(float2 p) {
     float t = uTime;
     float v = 0.0;
-    for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        float y = 0.5
-            + 0.32 * sin(p.x * (0.9 + fi * 0.35) + t * (0.21 + fi * 0.07) + fi * 2.1)
-            + 0.12 * sin(p.x * 2.7 - t * 0.3 + fi);
-        float dy = (p.y - y) / 0.022;
-        v += exp(-(dy * dy)) * (1.0 - fi * 0.18);
-    }
-    for (int i = 0; i < 3; i++) {
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    // Soft drifting ambient light blooms behind the curved glass ribbons (no sharp horizontal rays)
+    for (int i = 0; i < 4; i++) {
         float fi = float(i);
         float2 c = float2(
-            0.5 * uRes.x / max(uRes.y, 1.0) + 0.6 * sin(t * 0.13 + fi * 2.4),
-            0.5 + 0.35 * cos(t * 0.11 + fi * 1.7)
+            0.5 * aspect + 0.55 * sin(t * (0.12 + fi * 0.02) + fi * 1.9),
+            0.5 + 0.36 * cos(t * (0.10 + fi * 0.015) + fi * 1.6)
         );
         float2 d = p - c;
-        v += exp(-dot(d, d) / 0.05) * 0.35;
+        v += exp(-dot(d, d) / 0.14) * (0.48 - fi * 0.04);
     }
     return v;
 }

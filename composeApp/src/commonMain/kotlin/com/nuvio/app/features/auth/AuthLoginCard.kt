@@ -612,7 +612,7 @@ internal fun AnimatedSignInCard(
         ) { (signUp, _, trialMode) ->
             Text(
                 text = when {
-                    signUp && trialMode -> "Teste Grátis • 20 Dias"
+                    signUp && trialMode -> "Teste Grátis • 30 Dias"
                     signUp -> stringResource(Res.string.compose_auth_create_account)
                     else -> stringResource(Res.string.compose_auth_welcome_back)
                 },
@@ -637,7 +637,7 @@ internal fun AnimatedSignInCard(
                 text = when {
                     isVerified && signUp -> "Pagamento aprovado! Crie uma senha para o seu Gmail."
                     isVerified -> "Pagamento aprovado! Entre com a senha do seu Gmail."
-                    signUp && trialMode -> "Cadastre seu Gmail para liberar 20 dias grátis neste aparelho."
+                    signUp && trialMode -> "Cadastre seu Gmail para liberar 30 dias grátis neste aparelho."
                     signUp -> "Informe o mesmo Gmail usado no pagamento PIX do site."
                     else -> stringResource(Res.string.compose_auth_sign_in_subtitle)
                 },
@@ -683,7 +683,7 @@ internal fun AnimatedSignInCard(
                     text = if (lockedTrialEmail != null) {
                         "🔒 Aparelho vinculado ao Gmail $lockedTrialEmail (1 conta de teste grátis por aparelho)."
                     } else {
-                        "🎁 Teste Grátis de 20 Dias: cadastre seu Gmail verdadeiro. Após 20 dias, o pagamento de $priceLabel usa este mesmo Gmail."
+                        "🎁 Teste Grátis de 30 Dias: cadastre seu Gmail verdadeiro. Após 30 dias, o pagamento de $priceLabel usa este mesmo Gmail."
                     },
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = Color(0xFFBFDBFE),
@@ -847,7 +847,7 @@ internal fun AnimatedSignInCard(
         // Primary submit pill with glowing cobalt circular arrow
         GlassPillActionRow(
             text = when {
-                isSignUp && isTrialSignUp -> "Ativar Teste Grátis de 20 Dias"
+                isSignUp && isTrialSignUp -> "Ativar Teste Grátis de 30 Dias"
                 isSignUp && verifiedPaidEmail != null -> "Criar Conta Principal (Host)"
                 isSignUp -> stringResource(Res.string.compose_auth_create_account)
                 else -> stringResource(Res.string.compose_auth_sign_in)
