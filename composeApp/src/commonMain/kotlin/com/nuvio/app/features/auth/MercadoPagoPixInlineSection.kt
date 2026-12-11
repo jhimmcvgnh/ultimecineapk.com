@@ -4,11 +4,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,12 +33,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -292,13 +300,15 @@ internal fun MercadoPagoPixInlineSection(
                                 PixInlineInputField(
                                     value = referralCode,
                                     onValueChange = {
-                                        referralCode = it.uppercase()
+                                        referralCode = it
                                         referralValidPrice = null
                                         referralInfo = null
                                         errorMessage = null
                                     },
                                     placeholder = "Código 50% OFF (opcional)",
                                     scale = scale,
+                                    keyboardType = KeyboardType.Ascii,
+                                    capitalization = KeyboardCapitalization.Characters,
                                 )
                             }
                             Button(
@@ -497,24 +507,26 @@ private fun PixInlineInputField(
     placeholder: String,
     scale: Float,
     keyboardType: KeyboardType = KeyboardType.Text,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
 ) {
     val shape = RoundedCornerShape(12.dp)
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp * scale)
             .background(Color.White.copy(alpha = 0.05f), shape)
             .border(1.dp, AuthFieldBorder, shape)
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+            }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (value.isEmpty()) {
-            Text(
-                text = placeholder,
-                color = AuthTextSecondary,
-                fontSize = (13.5f * scale).sp,
-            )
-        }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -524,8 +536,31 @@ private fun PixInlineInputField(
                 fontSize = (14f * scale).sp,
             ),
             cursorBrush = SolidColor(AuthTextPrimary),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(
+                capitalization = capitalization,
+                autoCorrectEnabled = false,
+                keyboardType = keyboardType,
+            ),
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focusRequester),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = AuthTextSecondary,
+                            fontSize = (13.5f * scale).sp,
+                        )
+                    }
+                    innerTextField()
+                }
+            },
         )
     }
 }

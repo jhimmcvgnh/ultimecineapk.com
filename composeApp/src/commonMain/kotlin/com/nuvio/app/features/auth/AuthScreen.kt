@@ -11,8 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -65,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -72,15 +75,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -654,8 +658,10 @@ fun AuthScreen(
         )
     }
 
+    val isEmailLocked = verifiedPaidEmail != null || (isSignUp && isTrialFlow && lockedTrialEmail != null)
+
     fun submitAuth() {
-        val cleanEmail = (lockedTrialEmail ?: email).trim().lowercase()
+        val cleanEmail = (if (isEmailLocked) (verifiedPaidEmail ?: lockedTrialEmail) else email).orEmpty().trim().lowercase()
         if (cleanEmail.isBlank() || password.length < 6 || isLoading) {
             if (password.length in 1..5) {
                 localError = "Escolha uma senha com pelo menos 6 caracteres para sua conta Host."
@@ -666,8 +672,8 @@ fun AuthScreen(
             localError = "Para ativar o Teste Grátis de 20 dias, informe obrigatoriamente um endereço @gmail.com."
             return
         }
-        if (!lockedTrialEmail.isNullOrBlank() && !cleanEmail.equals(lockedTrialEmail, ignoreCase = true)) {
-            localError = "Este dispositivo já está vinculado ao Gmail $lockedTrialEmail. Não é permitido usar outra conta neste aparelho."
+        if (isSignUp && isTrialFlow && !lockedTrialEmail.isNullOrBlank() && !cleanEmail.equals(lockedTrialEmail, ignoreCase = true)) {
+            localError = "Este dispositivo já está vinculado ao Gmail $lockedTrialEmail. Não é permitido criar outra conta de teste grátis neste aparelho."
             return
         }
         localError = null
@@ -721,18 +727,8 @@ fun AuthScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .pointerInput(emailFieldBounds, passwordFieldBounds) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial,
-                    )
-                    val tappedTextField = listOfNotNull(emailFieldBounds, passwordFieldBounds)
-                        .any { bounds -> bounds.contains(down.position) }
-                    if (!tappedTextField) {
-                        focusManager.clearFocus(force = true)
-                    }
-                }
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { focusManager.clearFocus() })
             },
     ) {
         BoxWithConstraints(
@@ -786,7 +782,7 @@ fun AuthScreen(
                         formMetrics = formMetrics,
                         scale = largeScale,
                         onEmailChange = {
-                            if (verifiedPaidEmail == null && lockedTrialEmail == null) {
+                            if (!isEmailLocked) {
                                 email = it
                             }
                             localError = null
@@ -817,7 +813,7 @@ fun AuthScreen(
                         onEmailBoundsChange = { emailFieldBounds = it },
                         onPasswordBoundsChange = { passwordFieldBounds = it },
                         onReferralCodeChange = {
-                            referralCodeInput = it.uppercase()
+                            referralCodeInput = it
                             appliedReferralCode = null
                             appliedReferralInfo = null
                             referralError = null
@@ -854,7 +850,7 @@ fun AuthScreen(
                         deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
                         statusBarTop = statusBarTop,
                         onEmailChange = {
-                            if (verifiedPaidEmail == null && lockedTrialEmail == null) {
+                            if (!isEmailLocked) {
                                 email = it
                             }
                             localError = null
@@ -885,7 +881,7 @@ fun AuthScreen(
                         onEmailBoundsChange = { emailFieldBounds = it },
                         onPasswordBoundsChange = { passwordFieldBounds = it },
                         onReferralCodeChange = {
-                            referralCodeInput = it.uppercase()
+                            referralCodeInput = it
                             appliedReferralCode = null
                             appliedReferralInfo = null
                             referralError = null
@@ -1011,7 +1007,12 @@ private fun AuthMobileLayout(
 
     if (showLoginScreen) {
         AnimatedLoginAtmosphere(modifier = Modifier.fillMaxSize()) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
                 val availableHeight = maxHeight
                 Column(
                     modifier = Modifier
@@ -1084,6 +1085,8 @@ private fun AuthMobileLayout(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(
                 start = 16.dp,
@@ -1341,7 +1344,9 @@ private fun AuthLargeLayout(
         BoxWithConstraints(
             modifier = Modifier
                 .weight(0.94f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
             val availableHeight = maxHeight
             val compactVertical = availableHeight < 760.dp
@@ -1625,6 +1630,8 @@ private fun AuthTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1635,6 +1642,14 @@ private fun AuthTextField(
                 if (readOnly) AuthAccentBlueBright.copy(alpha = 0.65f) else AuthFieldBorder,
                 shape,
             )
+            .pointerInput(readOnly) {
+                if (!readOnly) {
+                    detectTapGestures {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
+                }
+            }
             .padding(horizontal = metrics.fieldHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1650,7 +1665,8 @@ private fun AuthTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .focusRequester(focusRequester),
             readOnly = readOnly,
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -1675,6 +1691,8 @@ private fun AuthTextField(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 color = AuthTextMuted,
                                 fontSize = (16f * scale).sp,
@@ -2076,13 +2094,15 @@ internal fun AppPaywallPreCheckoutSection(
                                 Box(modifier = Modifier.weight(1f)) {
                                     AuthTextField(
                                         value = referralCode,
-                                        onValueChange = { onReferralCodeChange(it.uppercase()) },
+                                        onValueChange = onReferralCodeChange,
                                         placeholder = "Ex: CINE-7K4M9",
                                         icon = Icons.Rounded.CardGiftcard,
                                         metrics = metrics,
                                         scale = scale,
                                         keyboardOptions = KeyboardOptions(
-                                            keyboardType = KeyboardType.Text,
+                                            capitalization = KeyboardCapitalization.Characters,
+                                            autoCorrectEnabled = false,
+                                            keyboardType = KeyboardType.Ascii,
                                             imeAction = ImeAction.Done,
                                         ),
                                         keyboardActions = KeyboardActions(
@@ -2220,6 +2240,8 @@ internal fun AppPaywallPreCheckoutSection(
                                 scale = scale,
                                 readOnly = !lockedTrialEmail.isNullOrBlank(),
                                 keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.None,
+                                    autoCorrectEnabled = false,
                                     keyboardType = KeyboardType.Email,
                                     imeAction = ImeAction.Done,
                                 ),

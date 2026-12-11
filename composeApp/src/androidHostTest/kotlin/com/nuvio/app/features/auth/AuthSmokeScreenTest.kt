@@ -6,12 +6,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -276,5 +281,148 @@ class AuthSmokeScreenTest {
         composeRule.onNodeWithText("🎉 Desconto 50% OFF + VIP Ativado! De R$ 100,00 por R$ 50,00 (pagamento único).").assertIsDisplayed()
         composeRule.onNodeWithText("⚡ Pagar R$ 50,00 no Site e Liberar").assertIsDisplayed()
         assertEquals(0, applyClicked)
+    }
+
+    @Test
+    fun animatedSignInCard_allowsTypingEmailPasswordAndReferralWithoutBlockingInput() {
+        var latestEmail = ""
+        var latestPassword = ""
+        var latestReferral = ""
+
+        composeRule.setContent {
+            MaterialTheme {
+                var email by remember { mutableStateOf("") }
+                var password by remember { mutableStateOf("") }
+                var referral by remember { mutableStateOf("") }
+                AnimatedLoginAtmosphere(modifier = Modifier.size(440.dp, 880.dp)) {
+                    AnimatedSignInCard(
+                        priceLabel = "R$ 100,00",
+                        verifiedPaidEmail = null,
+                        isSignUp = true,
+                        isTrialSignUp = true,
+                        email = email,
+                        password = password,
+                        passwordVisible = true,
+                        isLoading = false,
+                        authError = null,
+                        metrics = LargeAuthFormMetrics,
+                        scale = 1f,
+                        headingStyle = MaterialTheme.typography.headlineSmall,
+                        subtitleStyle = MaterialTheme.typography.bodyMedium,
+                        onEmailChange = { email = it; latestEmail = it },
+                        onPasswordChange = { password = it; latestPassword = it },
+                        onPasswordVisibilityToggle = {},
+                        onSubmit = {},
+                        onToggleAuthMode = {},
+                        onReturnToPaywall = {},
+                        onEmailBoundsChange = {},
+                        onPasswordBoundsChange = {},
+                        referralCode = referral,
+                        onReferralCodeChange = { referral = it; latestReferral = it },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Seu Gmail (@gmail.com) para o Teste Grátis")
+            .performClick()
+            .performTextInput("usuario@gmail.com")
+        composeRule.onNodeWithText("Password")
+            .performClick()
+            .performTextInput("minhasenha123")
+        composeRule.onNodeWithText("Código de indicação (opcional • 50% OFF)")
+            .performClick()
+            .performTextInput("cine-7k4m9")
+
+        assertEquals("usuario@gmail.com", latestEmail)
+        assertEquals("minhasenha123", latestPassword)
+        assertEquals("cine-7k4m9", latestReferral)
+    }
+
+    @Test
+    fun animatedSignInCard_allowsEditingEmailInExistingLoginModeEvenWithLockedTrialEmail() {
+        var latestEmail = "trial@gmail.com"
+
+        composeRule.setContent {
+            MaterialTheme {
+                var email by remember { mutableStateOf("") }
+                AnimatedLoginAtmosphere(modifier = Modifier.size(440.dp, 880.dp)) {
+                    AnimatedSignInCard(
+                        priceLabel = "R$ 100,00",
+                        verifiedPaidEmail = null,
+                        lockedTrialEmail = "trial@gmail.com",
+                        isSignUp = false,
+                        isTrialSignUp = false,
+                        email = email,
+                        password = "",
+                        passwordVisible = false,
+                        isLoading = false,
+                        authError = null,
+                        metrics = LargeAuthFormMetrics,
+                        scale = 1f,
+                        headingStyle = MaterialTheme.typography.headlineSmall,
+                        subtitleStyle = MaterialTheme.typography.bodyMedium,
+                        onEmailChange = { email = it; latestEmail = it },
+                        onPasswordChange = {},
+                        onPasswordVisibilityToggle = {},
+                        onSubmit = {},
+                        onToggleAuthMode = {},
+                        onReturnToPaywall = {},
+                        onEmailBoundsChange = {},
+                        onPasswordBoundsChange = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Email", ignoreCase = true)
+            .performClick()
+            .performTextInput("pagante@gmail.com")
+
+        assertEquals("pagante@gmail.com", latestEmail)
+    }
+
+    @Test
+    fun paywallPreCheckoutSection_allowsTypingReferralCodeWithoutDroppingFocus() {
+        var latestCode = ""
+        var applyCount = 0
+
+        composeRule.setContent {
+            MaterialTheme {
+                var code by remember { mutableStateOf("") }
+                Box(modifier = Modifier.size(440.dp, 920.dp)) {
+                    AppPaywallPreCheckoutSection(
+                        metrics = LargeAuthFormMetrics,
+                        scale = 1f,
+                        primaryHeight = 52.dp,
+                        priceLabel = "R$ 100,00",
+                        anchorPriceLabel = "R$ 100,00",
+                        discountedPriceLabel = "R$ 50,00",
+                        hasReferralDiscount = false,
+                        referralCode = code,
+                        isWaitingPayment = false,
+                        confirmedPaidEmail = null,
+                        manualCheckEmail = "",
+                        showManualEmailFallback = false,
+                        isConfirmingPayment = false,
+                        authError = null,
+                        onGoToCheckout = {},
+                        onManualCheckEmailChange = {},
+                        onProceedPaid = {},
+                        onOpenExistingAccountLogin = {},
+                        onReferralCodeChange = { code = it; latestCode = it },
+                        onValidateReferralCode = { applyCount++ },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Ex: CINE-7K4M9")
+            .performClick()
+            .performTextInput("CINE-99AB1")
+        composeRule.onNodeWithText("Aplicar").performClick()
+
+        assertEquals("CINE-99AB1", latestCode)
+        assertEquals(1, applyCount)
     }
 }

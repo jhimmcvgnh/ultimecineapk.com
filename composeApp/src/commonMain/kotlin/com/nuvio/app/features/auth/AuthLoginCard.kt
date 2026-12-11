@@ -9,7 +9,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -22,6 +21,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -81,16 +83,18 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -281,12 +285,10 @@ internal fun AnimatedSignInCard(
         label = "haloBreath",
     )
 
-    var tiltTarget by remember { mutableStateOf(Offset.Zero) }
-    val tiltAnimated by animateOffsetAsState(
-        targetValue = tiltTarget,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 170f),
-        label = "cardTilt",
-    )
+    val passwordFocusRequester = remember { FocusRequester() }
+    val referralFocusRequester = remember { FocusRequester() }
+    val showReferralField = isSignUp && isTrialSignUp && lockedTrialEmail == null
+    val emailReadOnly = verifiedPaidEmail != null || (isSignUp && isTrialSignUp && lockedTrialEmail != null)
 
     val cardRadius = 22.dp
     val cardShape = RoundedCornerShape(cardRadius)
@@ -297,32 +299,6 @@ internal fun AnimatedSignInCard(
                 val p = entrance.value
                 alpha = p
                 translationY = (1f - p) * 18.dp.toPx()
-                rotationX = tiltAnimated.y
-                rotationY = tiltAnimated.x
-                cameraDistance = 14f * density
-            }
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        when (event.type) {
-                            PointerEventType.Move -> {
-                                val pos = event.changes.lastOrNull()?.position
-                                if (pos != null && size.width > 0 && size.height > 0) {
-                                    val nx = ((pos.x / size.width.toFloat()) - 0.5f) * 2f
-                                    val ny = ((pos.y / size.height.toFloat()) - 0.5f) * 2f
-                                    tiltTarget = Offset(
-                                        x = (nx * 6f).coerceIn(-6f, 6f),
-                                        y = (-ny * 6f).coerceIn(-6f, 6f),
-                                    )
-                                }
-                            }
-                            PointerEventType.Exit, PointerEventType.Release -> {
-                                tiltTarget = Offset.Zero
-                            }
-                        }
-                    }
-                }
             },
     ) {
         // Subtle outer breathing cobalt halo behind the card border
@@ -556,13 +532,18 @@ internal fun AnimatedSignInCard(
                     icon = Icons.Rounded.Email,
                     metrics = metrics,
                     scale = scale,
-                    readOnly = lockedTrialEmail != null || verifiedPaidEmail != null,
+                    readOnly = emailReadOnly,
                     modifier = Modifier.onGloballyPositioned { coordinates ->
                         onEmailBoundsChange(coordinates.boundsInRoot())
                     },
                     keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { passwordFocusRequester.requestFocus() },
                     ),
                 )
 
@@ -579,19 +560,23 @@ internal fun AnimatedSignInCard(
                     isPassword = true,
                     passwordVisible = passwordVisible,
                     onPasswordVisibilityToggle = onPasswordVisibilityToggle,
+                    focusRequester = passwordFocusRequester,
                     modifier = Modifier.onGloballyPositioned { coordinates ->
                         onPasswordBoundsChange(coordinates.boundsInRoot())
                     },
                     keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
                         keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
+                        imeAction = if (showReferralField) ImeAction.Next else ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(
+                        onNext = { referralFocusRequester.requestFocus() },
                         onDone = { onSubmit() },
                     ),
                 )
 
-                if (isSignUp && isTrialSignUp && lockedTrialEmail == null) {
+                if (showReferralField) {
                     Spacer(modifier = Modifier.height(10.dp * scale))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -601,13 +586,16 @@ internal fun AnimatedSignInCard(
                         Box(modifier = Modifier.weight(1f)) {
                             AnimatedAuthTextField(
                                 value = referralCode,
-                                onValueChange = { onReferralCodeChange(it.uppercase()) },
+                                onValueChange = onReferralCodeChange,
                                 placeholder = "Código de indicação (opcional • 50% OFF)",
                                 icon = Icons.Rounded.CardGiftcard,
                                 metrics = metrics,
                                 scale = scale,
+                                focusRequester = referralFocusRequester,
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Text,
+                                    capitalization = KeyboardCapitalization.Characters,
+                                    autoCorrectEnabled = false,
+                                    keyboardType = KeyboardType.Ascii,
                                     imeAction = ImeAction.Done,
                                 ),
                                 keyboardActions = KeyboardActions(
@@ -842,16 +830,13 @@ private fun AnimatedAuthTextField(
     isPassword: Boolean = false,
     passwordVisible: Boolean = false,
     onPasswordVisibilityToggle: () -> Unit = {},
+    focusRequester: FocusRequester = remember { FocusRequester() },
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
-    val focusScale by animateFloatAsState(
-        targetValue = if (isFocused) 1.016f else 1f,
-        animationSpec = spring(stiffness = 380f, dampingRatio = 0.78f),
-        label = "fieldScale",
-    )
     val bgColor by animateColorAsState(
         targetValue = if (isFocused) LoginFieldFocusedBg else metrics.fieldBackground,
         animationSpec = tween(220),
@@ -880,10 +865,6 @@ private fun AnimatedAuthTextField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = focusScale
-                scaleY = focusScale
-            }
             .height(metrics.fieldHeight)
             .background(bgColor, shape)
             .border(
@@ -891,6 +872,14 @@ private fun AnimatedAuthTextField(
                 color = borderColor,
                 shape = shape,
             )
+            .pointerInput(readOnly) {
+                if (!readOnly) {
+                    detectTapGestures {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
+                }
+            }
             .padding(horizontal = metrics.fieldHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -907,6 +896,7 @@ private fun AnimatedAuthTextField(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .focusRequester(focusRequester)
                 .onFocusChanged { isFocused = it.isFocused },
             readOnly = readOnly,
             singleLine = true,
@@ -932,6 +922,8 @@ private fun AnimatedAuthTextField(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 color = AuthTextMuted,
                                 fontSize = (16f * scale).sp,
