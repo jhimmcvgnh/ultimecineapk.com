@@ -425,4 +425,46 @@ class AuthSmokeScreenTest {
         assertEquals("CINE-99AB1", latestCode)
         assertEquals(1, applyCount)
     }
+
+    @Test
+    fun glassRibbonsBackground_rendersWithoutCrashAcrossApiLevels() {
+        composeRule.setContent {
+            MaterialTheme {
+                GlassRibbonsBackground(modifier = Modifier.size(440.dp, 880.dp)) {
+                    GlassAuthCard(modifier = Modifier.padding(20.dp)) {
+                        Text(text = "Cine Ultimate Glass Ribbons")
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Cine Ultimate Glass Ribbons").assertIsDisplayed()
+    }
+
+    @Test
+    fun glassAuthScreenSwitcher_separatesPaymentAndLoginScreens() {
+        var selectedLogin = false
+
+        composeRule.setContent {
+            MaterialTheme {
+                var isLogin by remember { mutableStateOf(false) }
+                GlassAuthScreenSwitcher(
+                    isLoginSelected = isLogin,
+                    onSelectPayment = {
+                        isLogin = false
+                        selectedLogin = false
+                    },
+                    onSelectLogin = {
+                        isLogin = true
+                        selectedLogin = true
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Login").assertIsDisplayed().performClick()
+        assertTrue(selectedLogin)
+        composeRule.onNodeWithText("Pagamento").assertIsDisplayed().performClick()
+        assertEquals(false, selectedLogin)
+    }
 }
