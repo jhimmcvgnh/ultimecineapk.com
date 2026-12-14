@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -597,6 +598,12 @@ internal fun ReferralHubContent(
                         icon = Icons.Rounded.Palette,
                         title = "Cores, Temas VIP e Personalizações",
                         description = "Libera os 5 temas exclusivos (Ouro, Jade, Rose Gold, Arctic Blue, Grafite), editor de cores com degradê e fundos de perfil.",
+                        unlocked = vipUnlocked,
+                    )
+                    VipRewardItemRow(
+                        icon = Icons.Rounded.ViewInAr,
+                        title = "Atalho Cine 3D na Barra de Navegação",
+                        description = "Libera o botão Cine 3D direto na barra de navegação para baixar e acessar o Cine Ultimate 3D.",
                         unlocked = vipUnlocked,
                     )
 

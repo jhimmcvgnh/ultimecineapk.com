@@ -83,8 +83,16 @@ internal actual fun FloatingNavigationBar(
     val currentIsRtl by rememberUpdatedState(isRtl)
     val density = LocalDensity.current
     val trackHeight = 48.dp + (if (compactSize) 8.dp else 16.dp) * labelFraction
-    val expandedHorizontalPadding = if (items.size >= 5) 14.dp else 28.dp
-    val collapsedHorizontalPadding = if (items.size >= 5) 38.dp else 58.dp
+    val expandedHorizontalPadding = when {
+        items.size >= 6 -> 8.dp
+        items.size >= 5 -> 14.dp
+        else -> 28.dp
+    }
+    val collapsedHorizontalPadding = when {
+        items.size >= 6 -> 26.dp
+        items.size >= 5 -> 38.dp
+        else -> 58.dp
+    }
     val horizontalPadding = collapsedHorizontalPadding - (collapsedHorizontalPadding - expandedHorizontalPadding) * labelFraction
 
     LaunchedEffect(visualSelectedIndex, items.size) {
@@ -110,7 +118,13 @@ internal actual fun FloatingNavigationBar(
     ) {
         Box(
             modifier = Modifier
-                .widthIn(max = if (items.size >= 5) 460.dp else 400.dp)
+                .widthIn(
+                    max = when {
+                        items.size >= 6 -> 520.dp
+                        items.size >= 5 -> 460.dp
+                        else -> 400.dp
+                    },
+                )
                 .fillMaxWidth()
                 .height(trackHeight)
                 .onSizeChanged {
@@ -235,7 +249,12 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
                     val items = currentItems()
                     val logicalIndex = logicalNavIndex(visualIndex, items.size, isRtl())
                     finished = true
-                    items.getOrNull(logicalIndex)?.onClick?.invoke()
+                    val clickedItem = items.getOrNull(logicalIndex)
+                    if (clickedItem?.isActionOnly == true) {
+                        val selectedIndex = items.indexOfFirst { it.selected }
+                        motion.cancel(visualNavIndex(selectedIndex, items.size, isRtl()))
+                    }
+                    clickedItem?.onClick?.invoke()
                     change.consume()
                     break
                 }

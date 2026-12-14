@@ -71,6 +71,55 @@ class FloatingNavigationBarGestureTest {
         }
     }
 
+    @Test
+    fun actionOnlyItemInvokesCallbackAndReturnsHighlightToSelectedTab() {
+        var cine3dClicks = 0
+        val actionMotion = JellyMotion(0, 6).apply { resize(420f, 64f, 6) }
+        compose.setContent {
+            val isRtl = direction.value == LayoutDirection.Rtl
+            val items = listOf(
+                FloatingNavigationItem("Início", selected = true, onClick = { clicks += 0 }),
+                FloatingNavigationItem("Busca", selected = false, onClick = { clicks += 1 }),
+                FloatingNavigationItem("Biblioteca", selected = false, onClick = { clicks += 2 }),
+                FloatingNavigationItem("Indicar", selected = false, onClick = { clicks += 3 }),
+                FloatingNavigationItem("Cine 3D", selected = false, isActionOnly = true, onClick = { cine3dClicks++ }),
+                FloatingNavigationItem("Perfil", selected = false, onClick = { clicks += 5 }),
+            )
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f),
+                LocalLayoutDirection provides direction.value,
+            ) {
+                NuvioTheme {
+                    Box(
+                        Modifier.size(420.dp, 64.dp).pointerInput(isRtl) {
+                            detectJellyTabGestures(actionMotion, 1f, { items }, { isRtl })
+                        },
+                    ) {
+                        JellyTabTargets(items, 1f, actionMotion, false, Modifier.matchParentSize())
+                    }
+                }
+            }
+        }
+        for (layoutDirection in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            compose.runOnIdle {
+                direction.value = layoutDirection
+                cine3dClicks = 0
+                actionMotion.select(visualNavIndex(0, 6, layoutDirection == LayoutDirection.Rtl))
+                repeat(240) { actionMotion.advance(1.0 / 60) }
+            }
+            compose.onNodeWithContentDescription("Cine 3D").performTouchInput { click() }
+            compose.runOnIdle {
+                repeat(240) { actionMotion.advance(1.0 / 60) }
+                assertEquals(1, cine3dClicks)
+                assertEquals(
+                    visualNavIndex(0, 6, layoutDirection == LayoutDirection.Rtl).toFloat(),
+                    actionMotion.frame.position,
+                    0.0001f,
+                )
+            }
+        }
+    }
+
     private fun setContent() {
         motion = JellyMotion(0, 4).apply { resize(320f, 64f, 4) }
         compose.setContent {

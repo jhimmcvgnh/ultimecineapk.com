@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,8 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.SavedHostSession
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
@@ -46,6 +50,76 @@ import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.stringResource
+
+internal const val CINE_3D_APK_URL =
+    "https://www.mediafire.com/file/7kytkchsxikoydz/Cine-Ultimate-3D.apk/file"
+
+internal fun SavedHostSession?.hasCine3dNavUnlock(): Boolean =
+    this != null && (vipUnlocked || discountPercent >= 50 || !referredByCode.isNullOrBlank())
+
+internal fun buildMainFloatingNavigationItems(
+    selectedTab: AppScreenTab,
+    showCine3dButton: Boolean,
+    homeLabel: String,
+    searchLabel: String,
+    libraryLabel: String,
+    profileLabel: String,
+    onTabSelected: (AppScreenTab) -> Unit,
+    onOpenCine3d: () -> Unit,
+    profileContent: @Composable (onClick: () -> Unit) -> Unit,
+): List<FloatingNavigationItem> = buildList {
+    add(
+        FloatingNavigationItem(
+            selected = selectedTab == AppScreenTab.Home,
+            onClick = { onTabSelected(AppScreenTab.Home) },
+            icon = Icons.Filled.Home,
+            label = homeLabel,
+        ),
+    )
+    add(
+        FloatingNavigationItem(
+            selected = selectedTab == AppScreenTab.Search,
+            onClick = { onTabSelected(AppScreenTab.Search) },
+            drawable = Res.drawable.sidebar_search,
+            label = searchLabel,
+        ),
+    )
+    add(
+        FloatingNavigationItem(
+            selected = selectedTab == AppScreenTab.Library,
+            onClick = { onTabSelected(AppScreenTab.Library) },
+            drawable = Res.drawable.sidebar_library,
+            label = libraryLabel,
+        ),
+    )
+    add(
+        FloatingNavigationItem(
+            selected = selectedTab == AppScreenTab.Referral,
+            onClick = { onTabSelected(AppScreenTab.Referral) },
+            icon = Icons.Rounded.CardGiftcard,
+            label = "Indicar",
+        ),
+    )
+    if (showCine3dButton) {
+        add(
+            FloatingNavigationItem(
+                selected = false,
+                onClick = onOpenCine3d,
+                icon = Icons.Rounded.ViewInAr,
+                label = "Cine 3D",
+                isActionOnly = true,
+            ),
+        )
+    }
+    add(
+        FloatingNavigationItem(
+            selected = selectedTab == AppScreenTab.Settings,
+            onClick = { onTabSelected(AppScreenTab.Settings) },
+            label = profileLabel,
+            content = profileContent,
+        ),
+    )
+}
 
 @Composable
 internal fun MainTabsDestination(
@@ -80,46 +154,34 @@ internal fun MainTabsDestination(
         val navBarHazeState = rememberHazeState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
-        val floatingNavigationItems = listOf(
-            FloatingNavigationItem(
-                selected = selectedTab == AppScreenTab.Home,
-                onClick = { onTabSelected(AppScreenTab.Home) },
-                icon = Icons.Filled.Home,
-                label = stringResource(Res.string.compose_nav_home),
-            ),
-            FloatingNavigationItem(
-                selected = selectedTab == AppScreenTab.Search,
-                onClick = { onTabSelected(AppScreenTab.Search) },
-                drawable = Res.drawable.sidebar_search,
-                label = stringResource(Res.string.compose_nav_search),
-            ),
-            FloatingNavigationItem(
-                selected = selectedTab == AppScreenTab.Library,
-                onClick = { onTabSelected(AppScreenTab.Library) },
-                drawable = Res.drawable.sidebar_library,
-                label = stringResource(Res.string.compose_nav_library),
-            ),
-            FloatingNavigationItem(
-                selected = selectedTab == AppScreenTab.Referral,
-                onClick = { onTabSelected(AppScreenTab.Referral) },
-                icon = Icons.Rounded.CardGiftcard,
-                label = "Indicar",
-            ),
-            FloatingNavigationItem(
-                selected = selectedTab == AppScreenTab.Settings,
-                onClick = { onTabSelected(AppScreenTab.Settings) },
-                label = stringResource(Res.string.compose_nav_profile),
-                content = { onClick ->
-                    ProfileSwitcherTab(
-                        selected = selectedTab == AppScreenTab.Settings,
-                        onClick = onClick,
-                        onProfileSelected = onProfileSelected,
-                        onAddProfileRequested = onAddProfileRequested,
-                        hazeState = navBarHazeState,
-                        popupBelowAnchor = isTabletLayout,
-                    )
-                },
-            ),
+        val hostSession by AuthRepository.hostSession.collectAsStateWithLifecycle()
+        val showCine3dButton = hostSession.hasCine3dNavUnlock()
+        val uriHandler = LocalUriHandler.current
+        val openCine3dLink = remember(uriHandler) {
+            {
+                runCatching { uriHandler.openUri(CINE_3D_APK_URL) }
+                Unit
+            }
+        }
+        val floatingNavigationItems = buildMainFloatingNavigationItems(
+            selectedTab = selectedTab,
+            showCine3dButton = showCine3dButton,
+            homeLabel = stringResource(Res.string.compose_nav_home),
+            searchLabel = stringResource(Res.string.compose_nav_search),
+            libraryLabel = stringResource(Res.string.compose_nav_library),
+            profileLabel = stringResource(Res.string.compose_nav_profile),
+            onTabSelected = onTabSelected,
+            onOpenCine3d = openCine3dLink,
+            profileContent = { onClick ->
+                ProfileSwitcherTab(
+                    selected = selectedTab == AppScreenTab.Settings,
+                    onClick = onClick,
+                    onProfileSelected = onProfileSelected,
+                    onAddProfileRequested = onAddProfileRequested,
+                    hazeState = navBarHazeState,
+                    popupBelowAnchor = isTabletLayout,
+                )
+            },
         )
 
         Scaffold(
@@ -155,6 +217,14 @@ internal fun MainTabsDestination(
                             icon = Icons.Rounded.CardGiftcard,
                             contentDescription = "Indicar",
                         )
+                        if (showCine3dButton) {
+                            NavItem(
+                                selected = false,
+                                onClick = openCine3dLink,
+                                icon = Icons.Rounded.ViewInAr,
+                                contentDescription = "Cine 3D",
+                            )
+                        }
                         NavItem(
                             selected = selectedTab == AppScreenTab.Settings,
                             onClick = { onTabSelected(AppScreenTab.Settings) },
@@ -191,7 +261,9 @@ internal fun MainTabsDestination(
                 if (isTabletLayout && !useNativeBottomTabs) {
                     val tabletNavBarScrollState = remember { NuvioNavBarScrollState().apply { collapse() } }
                     FloatingNavigationBar(
-                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 480.dp),
+                        modifier = Modifier.align(Alignment.TopCenter).widthIn(
+                            max = if (floatingNavigationItems.size >= 6) 540.dp else 480.dp,
+                        ),
                         scrollState = tabletNavBarScrollState,
                         hazeState = navBarHazeState,
                         contentPadding = PaddingValues(

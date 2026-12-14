@@ -56,8 +56,13 @@ internal fun JellyTabRow(
     val tokens = MaterialTheme.nuvio
     val palette = MaterialTheme.themePalette
     val color = if (active) tokens.colors.accent else tokens.colors.textMuted
-    val iconSize = if (compactSize) 24.dp else 28.dp
-    val labelHeight = if (compactSize) 14.dp else 16.dp
+    val isDense = items.size >= 6
+    val iconSize = when {
+        isDense -> if (compactSize) 20.dp else 23.dp
+        compactSize -> 24.dp
+        else -> 28.dp
+    }
+    val labelHeight = if (compactSize || isDense) 14.dp else 16.dp
     val iconModifier = Modifier.size(iconSize)
         .then(if (active) Modifier.gradientMask(palette.accentBrush()) else Modifier)
     val iconTint = if (active) Color.White else color
@@ -86,14 +91,18 @@ internal fun JellyTabRow(
                             text = item.label,
                             color = color,
                             style = TextStyle(
-                                fontSize = if (compactSize) 12.sp else 13.sp,
-                                lineHeight = if (compactSize) 14.sp else 16.sp,
+                                fontSize = when {
+                                    isDense -> if (compactSize) 10.sp else 10.5.sp
+                                    compactSize -> 12.sp
+                                    else -> 13.sp
+                                },
+                                lineHeight = if (compactSize || isDense) 14.sp else 16.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 textAlign = TextAlign.Center,
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = if (isDense) 2.dp else 4.dp),
                         )
                     }
                 }
@@ -115,7 +124,12 @@ internal fun JellyTabTargets(
         items.forEachIndexed { index, item ->
             val visualIndex = visualNavIndex(index, items.size, isRtl)
             val onClick = {
-                motion.select(visualIndex)
+                if (item.isActionOnly) {
+                    val selectedIndex = items.indexOfFirst { it.selected }
+                    motion.select(visualNavIndex(selectedIndex, items.size, isRtl))
+                } else {
+                    motion.select(visualIndex)
+                }
                 item.onClick()
             }
             Box(

@@ -17,15 +17,21 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.AppScreenTab
+import com.nuvio.app.CINE_3D_APK_URL
+import com.nuvio.app.buildMainFloatingNavigationItems
 import com.nuvio.app.core.auth.CinePlanInfo
 import com.nuvio.app.core.auth.SavedHostSession
 import com.nuvio.app.core.ui.AppTheme
+import com.nuvio.app.core.ui.FloatingNavigationBar
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.hasCine3dNavUnlock
 import com.nuvio.app.features.referral.AdultCpfVerificationDialog
 import com.nuvio.app.features.referral.ReferralHubContent
 import com.nuvio.app.features.settings.AppIconOption
@@ -679,5 +685,71 @@ class AuthSmokeScreenTest {
             .assertIsDisplayed()
         composeRule.onAllNodesWithText("• VIP", substring = true)[0].performClick()
         assertEquals(null, pickedIcon)
+    }
+
+    @Test
+    fun cine3dNavButton_onlyAppearsFor50PercentCodeUsersAndOpensMediaFireLink() {
+        val standardSession = SavedHostSession(
+            userId = "u_std",
+            email = "normal@gmail.com",
+            discountPercent = 0,
+            vipUnlocked = false,
+            referredByCode = null,
+        )
+        val referralSession = SavedHostSession(
+            userId = "u_vip",
+            email = "indicado@gmail.com",
+            discountPercent = 50,
+            vipUnlocked = true,
+            referredByCode = "CINE-7K4M9",
+        )
+
+        assertEquals(false, (null as SavedHostSession?).hasCine3dNavUnlock())
+        assertEquals(false, standardSession.hasCine3dNavUnlock())
+        assertTrue(referralSession.hasCine3dNavUnlock())
+        assertEquals(
+            "https://www.mediafire.com/file/7kytkchsxikoydz/Cine-Ultimate-3D.apk/file",
+            CINE_3D_APK_URL,
+        )
+
+        val standardItems = buildMainFloatingNavigationItems(
+            selectedTab = AppScreenTab.Home,
+            showCine3dButton = standardSession.hasCine3dNavUnlock(),
+            homeLabel = "Início",
+            searchLabel = "Busca",
+            libraryLabel = "Biblioteca",
+            profileLabel = "Perfil",
+            onTabSelected = {},
+            onOpenCine3d = {},
+            profileContent = {},
+        )
+        assertEquals(5, standardItems.size)
+        assertTrue(standardItems.none { it.label == "Cine 3D" })
+
+        var openedUrl: String? = null
+        val vipItems = buildMainFloatingNavigationItems(
+            selectedTab = AppScreenTab.Home,
+            showCine3dButton = referralSession.hasCine3dNavUnlock(),
+            homeLabel = "Início",
+            searchLabel = "Busca",
+            libraryLabel = "Biblioteca",
+            profileLabel = "Perfil",
+            onTabSelected = {},
+            onOpenCine3d = { openedUrl = CINE_3D_APK_URL },
+            profileContent = {},
+        )
+        assertEquals(6, vipItems.size)
+        assertTrue(vipItems.any { it.label == "Cine 3D" && it.isActionOnly })
+
+        composeRule.setContent {
+            NuvioTheme {
+                FloatingNavigationBar(items = vipItems)
+            }
+        }
+        composeRule.onNodeWithContentDescription("Cine 3D").assertIsDisplayed().performClick()
+        assertEquals(
+            "https://www.mediafire.com/file/7kytkchsxikoydz/Cine-Ultimate-3D.apk/file",
+            openedUrl,
+        )
     }
 }
