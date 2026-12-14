@@ -74,8 +74,17 @@ object AddonRepository {
         currentProfileId = effectiveProfileId
         log.d { "initialize() — loading local addons for profile $currentProfileId" }
 
-        val loadedUrls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
-        val storedUrls = loadedUrls.ifEmpty { dedupeManifestUrls(DEFAULT_ADDON_URLS) }
+        val adultUnlocked = AdultContentPolicy.isAdultUnlocked()
+        val loadedUrls = filterAllowedUrls(
+            urls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId)),
+            adultUnlocked = adultUnlocked,
+        )
+        val baseUrls = loadedUrls.ifEmpty { dedupeManifestUrls(DEFAULT_ADDON_URLS) }
+        val storedUrls = if (adultUnlocked) {
+            dedupeManifestUrls(baseUrls + ADULT_VIP_ADDON_URLS)
+        } else {
+            baseUrls
+        }
         val enabledByUrl = loadLocalEnabledStates()
         log.d { "initialize() — local addon count: ${storedUrls.size}" }
         if (storedUrls.isEmpty()) return
@@ -89,7 +98,7 @@ object AddonRepository {
                 )
             },
         )
-        if (loadedUrls.isEmpty()) {
+        if (loadedUrls.isEmpty() || storedUrls.size != loadedUrls.size) {
             persist()
         }
 
@@ -140,11 +149,20 @@ object AddonRepository {
                 }
             }
 
-            val serverUrls = rowsByUrl.keys.toList()
-            val urls = serverUrls.ifEmpty {
-                dedupeManifestUrls(
-                    AddonStorage.loadInstalledAddonUrls(currentProfileId).ifEmpty { DEFAULT_ADDON_URLS },
+            val adultUnlocked = AdultContentPolicy.isAdultUnlocked()
+            val serverUrls = filterAllowedUrls(rowsByUrl.keys.toList(), adultUnlocked)
+            val baseUrls = serverUrls.ifEmpty {
+                filterAllowedUrls(
+                    dedupeManifestUrls(
+                        AddonStorage.loadInstalledAddonUrls(currentProfileId).ifEmpty { DEFAULT_ADDON_URLS },
+                    ),
+                    adultUnlocked,
                 )
+            }
+            val urls = if (adultUnlocked) {
+                dedupeManifestUrls(baseUrls + ADULT_VIP_ADDON_URLS)
+            } else {
+                baseUrls
             }
             log.i { "pullFromServer() — server returned ${rows.size} addons (effective: ${urls.size})" }
             urls.forEachIndexed { i, u -> log.d { "  addon[$i]: $u" } }
@@ -199,6 +217,12 @@ object AddonRepository {
             return AddAddonResult.Error(error.message ?: getString(Res.string.addon_invalid_url))
         }
 
+        if (AdultContentPolicy.isAdultAddonUrl(manifestUrl) && !AdultContentPolicy.isAdultUnlocked()) {
+            return AddAddonResult.Error(
+                "Conteúdo +18 bloqueado. Ative a recompensa 50% OFF e conclua a verificação de idade (+18 com CPF) na aba Indicar.",
+            )
+        }
+
         if (_uiState.value.addons.any { it.manifestUrl == manifestUrl }) {
             return AddAddonResult.Error(getString(Res.string.addon_already_installed))
         }
@@ -213,6 +237,12 @@ object AddonRepository {
             }
         } catch (error: Throwable) {
             return AddAddonResult.Error(error.message ?: getString(Res.string.addon_load_manifest_failed))
+        }
+
+        if (AdultContentPolicy.isAdultManifest(manifest) && !AdultContentPolicy.isAdultUnlocked()) {
+            return AddAddonResult.Error(
+                "Conteúdo +18 bloqueado. Ative a recompensa 50% OFF e conclua a verificação de idade (+18 com CPF) na aba Indicar.",
+            )
         }
 
         _uiState.update { current ->
@@ -270,6 +300,9 @@ object AddonRepository {
 
     fun setAddonEnabled(manifestUrl: String, enabled: Boolean) {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        if (enabled && AdultContentPolicy.isAdultAddonUrl(manifestUrl) && !AdultContentPolicy.isAdultUnlocked()) {
+            return
+        }
         var shouldRefresh = false
         var changed = false
         _uiState.update { current ->
@@ -302,10 +335,83 @@ object AddonRepository {
         }
     }
 
+    fun syncAdultVipAddons(
+        unlocked: Boolean,
+        adultUrls: List<String> = ADULT_VIP_ADDON_URLS,
+    ) {
+        if (unlocked) {
+            if (!initialized) {
+                initialize()
+            }
+            val normalizedAdultUrls = dedupeManifestUrls(adultUrls.ifEmpty { ADULT_VIP_ADDON_URLS })
+            var changed = false
+            val toRefresh = mutableListOf<String>()
+            _uiState.update { current ->
+                val byUrl = current.addons.associateBy(ManagedAddon::manifestUrl).toMutableMap()
+                val updatedList = current.addons.map { addon ->
+                    if (addon.manifestUrl in normalizedAdultUrls && !addon.enabled) {
+                        changed = true
+                        if (addon.manifest == null && !addon.isRefreshing) {
+                            toRefresh += addon.manifestUrl
+                        }
+                        addon.copy(enabled = true)
+                    } else {
+                        addon
+                    }
+                }.toMutableList()
+
+                normalizedAdultUrls.forEach { adultUrl ->
+                    if (!byUrl.containsKey(adultUrl)) {
+                        changed = true
+                        val pending = ManagedAddon(
+                            manifestUrl = adultUrl,
+                            enabled = true,
+                            isRefreshing = false,
+                        )
+                        updatedList += pending
+                        byUrl[adultUrl] = pending
+                        toRefresh += adultUrl
+                    } else {
+                        val existing = byUrl[adultUrl]
+                        if (existing != null && existing.manifest == null && !existing.isRefreshing) {
+                            toRefresh += adultUrl
+                        }
+                    }
+                }
+                if (changed) current.copy(addons = updatedList) else current
+            }
+            if (changed) {
+                persist()
+                pushToServer()
+            }
+            toRefresh.distinct().forEach { url ->
+                refreshAddon(url, forceRefresh = true)
+            }
+        } else {
+            val adultUrlsToCancel = activeRefreshJobs.keys.filter(AdultContentPolicy::isAdultAddonUrl)
+            adultUrlsToCancel.forEach { url ->
+                activeRefreshJobs.remove(url)?.cancel()
+            }
+            var changed = false
+            _uiState.update { current ->
+                val filtered = current.addons.filterNot(AdultContentPolicy::isAdultAddon)
+                changed = filtered.size != current.addons.size
+                if (changed) current.copy(addons = filtered) else current
+            }
+            if (changed && initialized) {
+                persist()
+                pushToServer()
+            }
+        }
+    }
+
     fun refreshAddon(
         manifestUrl: String,
         forceRefresh: Boolean = false,
     ) {
+        if (AdultContentPolicy.isAdultAddonUrl(manifestUrl) && !AdultContentPolicy.isAdultUnlocked()) {
+            return
+        }
         val existingJob = activeRefreshJobs[manifestUrl]
         if (existingJob?.isActive == true) return
 
@@ -322,6 +428,15 @@ object AddonRepository {
                         manifestUrl = manifestUrl,
                         payload = payload,
                     )
+                }
+
+                val parsedManifest = result.getOrNull()
+                if (parsedManifest != null && AdultContentPolicy.isAdultManifest(parsedManifest) && !AdultContentPolicy.isAdultUnlocked()) {
+                    _uiState.update { current ->
+                        current.copy(addons = current.addons.filterNot { it.manifestUrl == manifestUrl })
+                    }
+                    persist()
+                    return@launch
                 }
 
                 _uiState.update { current ->
@@ -477,6 +592,9 @@ private fun ManagedAddon?.toPendingAddon(
             enabled = enabled ?: this.enabled,
         )
     }
+
+private fun filterAllowedUrls(urls: List<String>, adultUnlocked: Boolean): List<String> =
+    if (adultUnlocked) urls else urls.filterNot(AdultContentPolicy::isAdultAddonUrl)
 
 private fun dedupeManifestUrls(urls: List<String>): List<String> =
     urls.map(::ensureManifestSuffix).distinct()

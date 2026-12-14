@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,7 +38,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -67,12 +70,17 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AppIconPicker(
     isTablet: Boolean,
     state: AppIconSettingsState,
+    vipUnlocked: Boolean = true,
     onSelected: (AppIconOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var confirmationIcon by remember { mutableStateOf<AppIconOption?>(null) }
+    var lockedNoticeVisible by remember { mutableStateOf(false) }
     val requestSelection: (AppIconOption) -> Unit = { icon ->
-        if (icon != state.selected) {
+        if (!vipUnlocked && icon.isVipReward) {
+            lockedNoticeVisible = true
+        } else if (icon != state.selected) {
+            lockedNoticeVisible = false
             if (AppIconPlatform.requiresCloseConfirmation) {
                 confirmationIcon = icon
             } else {
@@ -84,12 +92,16 @@ internal fun AppIconPicker(
     if (isTablet) {
         AppIconPickerDialog(
             state = state,
+            vipUnlocked = vipUnlocked,
+            lockedNoticeVisible = lockedNoticeVisible,
             onSelected = requestSelection,
             onDismiss = onDismiss,
         )
     } else {
         AppIconPickerBottomSheet(
             state = state,
+            vipUnlocked = vipUnlocked,
+            lockedNoticeVisible = lockedNoticeVisible,
             onSelected = requestSelection,
             onDismiss = onDismiss,
         )
@@ -118,6 +130,8 @@ internal fun AppIconPicker(
 @Composable
 private fun AppIconPickerBottomSheet(
     state: AppIconSettingsState,
+    vipUnlocked: Boolean,
+    lockedNoticeVisible: Boolean,
     onSelected: (AppIconOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -137,6 +151,8 @@ private fun AppIconPickerBottomSheet(
         AppIconPickerContent(
             state = state,
             columns = 2,
+            vipUnlocked = vipUnlocked,
+            lockedNoticeVisible = lockedNoticeVisible,
             onSelected = onSelected,
             modifier = Modifier.navigationBarsPadding(),
         )
@@ -147,6 +163,8 @@ private fun AppIconPickerBottomSheet(
 @Composable
 private fun AppIconPickerDialog(
     state: AppIconSettingsState,
+    vipUnlocked: Boolean,
+    lockedNoticeVisible: Boolean,
     onSelected: (AppIconOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -163,6 +181,8 @@ private fun AppIconPickerDialog(
             AppIconPickerContent(
                 state = state,
                 columns = 3,
+                vipUnlocked = vipUnlocked,
+                lockedNoticeVisible = lockedNoticeVisible,
                 onSelected = onSelected,
             )
         }
@@ -173,6 +193,8 @@ private fun AppIconPickerDialog(
 private fun AppIconPickerContent(
     state: AppIconSettingsState,
     columns: Int,
+    vipUnlocked: Boolean,
+    lockedNoticeVisible: Boolean,
     onSelected: (AppIconOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -191,6 +213,23 @@ private fun AppIconPickerContent(
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.SemiBold,
         )
+
+        if (!vipUnlocked) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = tokens.shapes.compactCard,
+                color = if (lockedNoticeVisible) Color(0xFF1E3A8A).copy(alpha = 0.34f) else Color(0xFF0F234A).copy(alpha = 0.25f),
+                border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = if (lockedNoticeVisible) 0.55f else 0.30f)),
+            ) {
+                Text(
+                    text = "🔒 Os 5 ícones extras são uma recompensa automática de 50% OFF: indique 1 amigo ou aplique um código na aba Indicar para liberar todos.",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFDBEAFE),
+                )
+            }
+        }
 
         if (state.changeFailed) {
             Spacer(modifier = Modifier.height(14.dp))
@@ -216,10 +255,12 @@ private fun AppIconPickerContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     rowIcons.forEach { icon ->
+                        val isLocked = !vipUnlocked && icon.isVipReward
                         AppIconChoice(
                             icon = icon,
                             selected = state.selected == icon,
                             pending = state.pending == icon,
+                            locked = isLocked,
                             enabled = state.pending == null,
                             onClick = { onSelected(icon) },
                             modifier = Modifier.weight(1f),
@@ -239,6 +280,7 @@ private fun AppIconChoice(
     icon: AppIconOption,
     selected: Boolean,
     pending: Boolean,
+    locked: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -263,9 +305,30 @@ private fun AppIconChoice(
             Box {
                 AppIconThumbnail(
                     icon = icon,
-                    modifier = Modifier.size(78.dp),
+                    modifier = Modifier
+                        .size(78.dp)
+                        .alpha(if (locked) 0.52f else 1f),
                 )
-                if (selected || pending) {
+                if (locked) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(5.dp)
+                            .size(24.dp),
+                        shape = CircleShape,
+                        color = Color(0xFF0F172A).copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.65f)),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = "VIP 50% OFF",
+                                modifier = Modifier.size(14.dp),
+                                tint = Color(0xFF93C5FD),
+                            )
+                        }
+                    }
+                } else if (selected || pending) {
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -294,7 +357,7 @@ private fun AppIconChoice(
             }
             Spacer(modifier = Modifier.height(9.dp))
             Text(
-                text = label,
+                text = if (locked) "$label • VIP" else label,
                 minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

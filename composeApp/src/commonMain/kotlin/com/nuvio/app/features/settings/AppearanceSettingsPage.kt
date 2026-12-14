@@ -24,12 +24,15 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -73,10 +76,22 @@ internal fun LazyListScope.appearanceSettingsContent(
         }
     }
     item {
+        val memberAccess by remember {
+            MemberAccessRepository.ensureStarted()
+            MemberAccessRepository.access
+        }.collectAsStateWithLifecycle()
+        val hostSession by AuthRepository.hostSession.collectAsStateWithLifecycle()
+        val vipUnlocked = memberAccess.tier != null || hostSession?.vipUnlocked == true
         var showLanguageSheet by remember { mutableStateOf(false) }
         var showLanguageRestartDialog by remember { mutableStateOf(false) }
         val layoutDirection = LocalLayoutDirection.current
         var showAppIconPicker by remember { mutableStateOf(false) }
+        val selectedIconLabel = stringResource(appIconState.selected.labelResource)
+        val iconRowDescription = if (vipUnlocked) {
+            "$selectedIconLabel • 6 ícones VIP liberados"
+        } else {
+            "$selectedIconLabel • 50% OFF libera +5 ícones"
+        }
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_display),
             isTablet = isTablet,
@@ -92,7 +107,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_appearance_app_icon),
-                    description = stringResource(appIconState.selected.labelResource),
+                    description = iconRowDescription,
                     enabled = appIconState.pending == null,
                     isTablet = isTablet,
                     trailingContent = {
@@ -141,6 +156,7 @@ internal fun LazyListScope.appearanceSettingsContent(
             AppIconPicker(
                 isTablet = isTablet,
                 state = appIconState,
+                vipUnlocked = vipUnlocked,
                 onSelected = onAppIconSelected,
                 onDismiss = {
                     onAppIconFailureDismissed()

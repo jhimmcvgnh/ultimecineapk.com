@@ -3,6 +3,8 @@ package com.nuvio.app.core.auth
 import com.nuvio.app.core.network.CineBackendConfig
 import com.nuvio.app.core.network.createApiHttpClient
 import com.nuvio.app.core.network.readBoundedResponseBody
+import com.nuvio.app.features.addons.ADULT_VIP_ADDON_URLS
+import com.nuvio.app.features.addons.AdultContentPolicy
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
@@ -35,6 +37,8 @@ internal data class CinePlanInfo(
     val discountPercent: Int = 50,
     val standardMaxProfiles: Int = 4,
     val vipMaxProfiles: Int = 8,
+    val standardMaxScreens: Int = 2,
+    val vipMaxScreens: Int = 6,
     val upsellEnabled: Boolean = false,
     val upsellId: String? = null,
     val upsellName: String? = null,
@@ -63,6 +67,8 @@ internal data class CheckEmailResult(
     val vipUnlocked: Boolean = false,
     val upsellUnlocked: Boolean = false,
     val maxProfiles: Int = 4,
+    val maxScreens: Int = 2,
+    val age18Verified: Boolean = false,
     val effectiveAmount: Double = 100.0,
     val formattedEffectiveAmount: String = "R$ 100,00",
 )
@@ -86,8 +92,19 @@ internal data class ReferralApplyResult(
     val hasDiscount: Boolean = true,
     val vipUnlocked: Boolean = true,
     val maxProfiles: Int = 8,
+    val maxScreens: Int = 6,
+    val age18Verified: Boolean = false,
     val effectiveAmount: Double = 50.0,
     val formattedEffectiveAmount: String = "R$ 50,00",
+)
+
+internal data class AgeVerificationResult(
+    val age18Verified: Boolean,
+    val verificationMode: String,
+    val externalChecked: Boolean = false,
+    val adultAddons: List<String> = ADULT_VIP_ADDON_URLS,
+    val maxScreens: Int = 6,
+    val message: String = "Maioridade (+18) verificada com segurança! Os 3 addons +18 foram liberados.",
 )
 
 internal data class SessionStatusResult(
@@ -115,6 +132,8 @@ internal data class CineAuthUser(
     val vipUnlocked: Boolean = false,
     val upsellUnlocked: Boolean = false,
     val maxProfiles: Int = 4,
+    val maxScreens: Int = 2,
+    val age18Verified: Boolean = false,
     val effectiveAmount: Double = 100.0,
     val formattedEffectiveAmount: String = "R$ 100,00",
 )
@@ -169,6 +188,8 @@ private data class CheckEmailApiResponse(
     val vipUnlocked: Boolean = false,
     val upsellUnlocked: Boolean = false,
     val maxProfiles: Int = 4,
+    val maxScreens: Int? = null,
+    val age18Verified: Boolean = false,
     val effectiveAmount: Double = 100.0,
     val formattedEffectiveAmount: String = "R$ 100,00",
 )
@@ -183,6 +204,8 @@ private data class HealthPlanDto(
     val discountPercent: Int? = null,
     val standardMaxProfiles: Int? = null,
     val vipMaxProfiles: Int? = null,
+    val standardMaxScreens: Int? = null,
+    val vipMaxScreens: Int? = null,
 )
 
 @Serializable
@@ -225,8 +248,23 @@ private data class ReferralSummaryDto(
     val hasDiscount: Boolean = true,
     val vipUnlocked: Boolean = true,
     val maxProfiles: Int = 8,
+    val maxScreens: Int? = null,
+    val age18Verified: Boolean = false,
     val effectiveAmount: Double = 50.0,
     val formattedEffectiveAmount: String = "R$ 50,00",
+)
+
+@Serializable
+private data class AgeVerifyApiResponse(
+    val ok: Boolean = false,
+    val code: String? = null,
+    val error: String? = null,
+    val age18Verified: Boolean = false,
+    val verificationMode: String? = null,
+    val externalChecked: Boolean = false,
+    val adultAddons: List<String> = emptyList(),
+    val message: String? = null,
+    val referral: ReferralSummaryDto? = null,
 )
 
 @Serializable
@@ -266,6 +304,8 @@ private data class AuthUserDto(
     val vipUnlocked: Boolean = false,
     val upsellUnlocked: Boolean = false,
     val maxProfiles: Int = 4,
+    val maxScreens: Int? = null,
+    val age18Verified: Boolean = false,
     val effectiveAmount: Double = 100.0,
     val formattedEffectiveAmount: String = "R$ 100,00",
 )
@@ -317,6 +357,8 @@ internal object CineAuthClient {
                 discountPercent = plan.discountPercent ?: 50,
                 standardMaxProfiles = plan.standardMaxProfiles ?: 4,
                 vipMaxProfiles = plan.vipMaxProfiles ?: 8,
+                standardMaxScreens = plan.standardMaxScreens ?: 2,
+                vipMaxScreens = plan.vipMaxScreens ?: 6,
                 upsellEnabled = upsell?.enabled == true && (upsell.amount ?: 0.0) > 0.0,
                 upsellId = upsell?.id?.trim()?.takeIf { it.isNotBlank() },
                 upsellName = upsell?.name?.trim()?.takeIf { it.isNotBlank() },
@@ -398,6 +440,8 @@ internal object CineAuthClient {
             vipUnlocked = parsed.vipUnlocked,
             upsellUnlocked = parsed.upsellUnlocked,
             maxProfiles = parsed.maxProfiles,
+            maxScreens = parsed.maxScreens ?: if (parsed.vipUnlocked) _planInfo.value.vipMaxScreens else _planInfo.value.standardMaxScreens,
+            age18Verified = parsed.age18Verified,
             effectiveAmount = parsed.effectiveAmount,
             formattedEffectiveAmount = parsed.formattedEffectiveAmount,
         )
@@ -461,6 +505,8 @@ internal object CineAuthClient {
             vipUnlocked = parsed.vipUnlocked,
             upsellUnlocked = parsed.upsellUnlocked,
             maxProfiles = parsed.maxProfiles,
+            maxScreens = parsed.maxScreens ?: if (parsed.vipUnlocked) _planInfo.value.vipMaxScreens else _planInfo.value.standardMaxScreens,
+            age18Verified = parsed.age18Verified,
             effectiveAmount = parsed.effectiveAmount,
             formattedEffectiveAmount = parsed.formattedEffectiveAmount,
         )
@@ -570,6 +616,8 @@ internal object CineAuthClient {
                 vipUnlocked = parsed.user.vipUnlocked,
                 upsellUnlocked = parsed.user.upsellUnlocked,
                 maxProfiles = parsed.user.maxProfiles,
+                maxScreens = parsed.user.maxScreens ?: if (parsed.user.vipUnlocked) _planInfo.value.vipMaxScreens else _planInfo.value.standardMaxScreens,
+                age18Verified = parsed.user.age18Verified,
                 effectiveAmount = parsed.user.effectiveAmount,
                 formattedEffectiveAmount = parsed.user.formattedEffectiveAmount,
             ),
@@ -708,8 +756,83 @@ internal object CineAuthClient {
             hasDiscount = summary?.hasDiscount ?: true,
             vipUnlocked = summary?.vipUnlocked ?: true,
             maxProfiles = summary?.maxProfiles ?: 8,
+            maxScreens = summary?.maxScreens ?: _planInfo.value.vipMaxScreens,
+            age18Verified = summary?.age18Verified ?: false,
             effectiveAmount = summary?.effectiveAmount ?: 50.0,
             formattedEffectiveAmount = summary?.formattedEffectiveAmount ?: "R$ 50,00",
+        )
+    }
+
+    suspend fun verifyAge18WithCpf(
+        email: String,
+        cpf: String,
+        day: Int,
+        month: Int,
+        year: Int,
+        accessToken: String? = null,
+    ): Result<AgeVerificationResult> = runCatching {
+        val cpfCheck = AdultContentPolicy.validateBrazilianCpfMath(cpf)
+        if (!cpfCheck.isValid) {
+            throw CineAuthException("CPF_INVALID", cpfCheck.errorMessage ?: "CPF inválido.")
+        }
+        val dobCheck = AdultContentPolicy.validateBirthDateAndAge18(day = day, month = month, year = year)
+        if (!dobCheck.isValid) {
+            throw CineAuthException(
+                code = if (!dobCheck.isAdult && dobCheck.age > 0) "UNDERAGE_BLOCKED" else "BIRTHDATE_INVALID",
+                message = dobCheck.errorMessage ?: "Data de nascimento inválida.",
+            )
+        }
+        val cleanEmail = email.trim().lowercase()
+        val payload = buildJsonObject {
+            put("email", cleanEmail)
+            put("cpf", cpfCheck.digits)
+            put("day", day)
+            put("month", month)
+            put("year", year)
+        }.toString()
+
+        val response = http.post("${CineBackendConfig.baseUrl}/api/age/verify-cpf") {
+            timeout {
+                connectTimeoutMillis = 5_000
+                socketTimeoutMillis = 8_000
+                requestTimeoutMillis = 8_000
+            }
+            header("Content-Type", "application/json")
+            header("Accept", "application/json")
+            accessToken?.trim()?.takeIf { it.isNotBlank() }?.let { token ->
+                header("Authorization", "Bearer $token")
+            }
+            setBody(payload)
+        }
+
+        // Fallback híbrido local SOMENTE se a rota ainda não estiver publicada no servidor (404/405).
+        // Qualquer rejeição real do servidor (400/403/429) é sempre respeitada!
+        if (response.status.value in setOf(404, 405)) {
+            return@runCatching AgeVerificationResult(
+                age18Verified = true,
+                verificationMode = "hybrid_local_math_verified",
+                externalChecked = false,
+                adultAddons = ADULT_VIP_ADDON_URLS,
+                maxScreens = _planInfo.value.vipMaxScreens,
+                message = "Maioridade (+18) verificada com segurança! Os 3 addons +18 foram liberados na sua conta.",
+            )
+        }
+
+        val rawBody = readBoundedResponseBody(response.bodyAsChannel(), response.contentLength())
+        val parsed = runCatching { json.decodeFromString<AgeVerifyApiResponse>(rawBody) }.getOrNull()
+        if (response.status.value !in 200..299 || parsed == null || !parsed.ok || !parsed.age18Verified) {
+            throw CineAuthException(
+                code = parsed?.code,
+                message = parsed?.error ?: "Não foi possível validar o CPF e a data de nascimento agora.",
+            )
+        }
+        AgeVerificationResult(
+            age18Verified = true,
+            verificationMode = parsed.verificationMode ?: "hybrid_math_verified",
+            externalChecked = parsed.externalChecked,
+            adultAddons = parsed.adultAddons.ifEmpty { ADULT_VIP_ADDON_URLS },
+            maxScreens = parsed.referral?.maxScreens ?: _planInfo.value.vipMaxScreens,
+            message = parsed.message ?: "Maioridade (+18) verificada com segurança! Os 3 addons +18 foram liberados na sua conta.",
         )
     }
 

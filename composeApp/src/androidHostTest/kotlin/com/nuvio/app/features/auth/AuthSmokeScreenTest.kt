@@ -13,15 +13,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.auth.CinePlanInfo
 import com.nuvio.app.core.auth.SavedHostSession
+import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.features.referral.AdultCpfVerificationDialog
 import com.nuvio.app.features.referral.ReferralHubContent
+import com.nuvio.app.features.settings.AppIconOption
+import com.nuvio.app.features.settings.AppIconPicker
+import com.nuvio.app.features.settings.AppIconSettingsState
+import com.nuvio.app.features.settings.AppearanceThemePicker
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -515,5 +525,159 @@ class AuthSmokeScreenTest {
         assertEquals("CINE-7K4M9", copiedCode)
         composeRule.onNodeWithText("Copiar Mensagem Pronta para Divulgar").performClick()
         assertEquals("CINE-7K4M9", copiedMessageFor)
+    }
+
+    @Test
+    fun referralHubContent_shows50PercentRewardsAndTriggersAdultCpfVerification() {
+        var openCpfCount = 0
+
+        composeRule.setContent {
+            NuvioTheme {
+                ReferralHubContent(
+                    session = SavedHostSession(
+                        userId = "u2",
+                        email = "vip@gmail.com",
+                        referralCode = "CINE-VIP50",
+                        discountPercent = 50,
+                        vipUnlocked = true,
+                        maxProfiles = 8,
+                        maxScreens = 6,
+                        age18Verified = false,
+                    ),
+                    planInfo = CinePlanInfo(),
+                    friendCodeInput = "",
+                    isApplyingCode = false,
+                    isRefreshing = false,
+                    feedbackMessage = null,
+                    feedbackIsError = false,
+                    onFriendCodeChange = {},
+                    onCopyCode = {},
+                    onCopyInviteMessage = {},
+                    onRefreshStatus = {},
+                    onApplyFriendCode = {},
+                    onOpenCheckout = {},
+                    onOpenAdultCpfVerification = { openCpfCount++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Até 6").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Recompensas 50% OFF na Conta"))
+        composeRule.onNodeWithText("Recompensas 50% OFF na Conta").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Verificar Idade (+18 com CPF)"))
+        composeRule.onNodeWithText("Mais Telas Simultâneas (6 telas)").assertIsDisplayed()
+        composeRule.onNodeWithText("Mais Ícones do Aplicativo (6 ícones)").assertIsDisplayed()
+        composeRule.onNodeWithText("Cores, Temas VIP e Personalizações").assertIsDisplayed()
+        composeRule.onNodeWithText("Verificar Idade (+18 com CPF)").assertIsDisplayed().performClick()
+        assertEquals(1, openCpfCount)
+    }
+
+    @Test
+    fun adultCpfVerificationDialog_blocksUnderage() {
+        var submittedCpf = ""
+
+        composeRule.setContent {
+            NuvioTheme {
+                AdultCpfVerificationDialog(
+                    isSubmitting = false,
+                    errorMessage = null,
+                    onDismiss = {},
+                    onSubmit = { cpf, _, _, _ ->
+                        submittedCpf = cpf
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Verificação de Idade (+18)").assertIsDisplayed()
+        composeRule.onNodeWithText("Somente números (ex: 12345678900)")
+            .performClick()
+            .performTextInput("52998224725")
+        composeRule.onNodeWithText("DD").performClick().performTextInput("15")
+        composeRule.onNodeWithText("MM").performClick().performTextInput("05")
+        composeRule.onNodeWithText("AAAA").performClick().performTextInput("2015")
+        composeRule.onNodeWithText("Confirmar +18").performClick()
+
+        assertEquals("", submittedCpf)
+        composeRule.onNode(hasText("18 anos completos", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun adultCpfVerificationDialog_submitsValidAdultCpfAndBirthDate() {
+        var submittedCpf = ""
+        var submittedDay = 0
+        var submittedMonth = 0
+        var submittedYear = 0
+
+        composeRule.setContent {
+            NuvioTheme {
+                AdultCpfVerificationDialog(
+                    isSubmitting = false,
+                    errorMessage = null,
+                    onDismiss = {},
+                    onSubmit = { cpf, day, month, year ->
+                        submittedCpf = cpf
+                        submittedDay = day
+                        submittedMonth = month
+                        submittedYear = year
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Somente números (ex: 12345678900)")
+            .performClick()
+            .performTextInput("52998224725")
+        composeRule.onNodeWithText("DD").performClick().performTextInput("15")
+        composeRule.onNodeWithText("MM").performClick().performTextInput("05")
+        composeRule.onNodeWithText("AAAA").performClick().performTextInput("1995")
+        composeRule.onNodeWithText("Confirmar +18").performClick()
+
+        assertEquals("52998224725", submittedCpf)
+        assertEquals(15, submittedDay)
+        assertEquals(5, submittedMonth)
+        assertEquals(1995, submittedYear)
+    }
+
+    @Test
+    fun appearanceThemePicker_locksVipThemesUntil50PercentUnlocked() {
+        var selectedTheme: AppTheme? = null
+
+        composeRule.setContent {
+            NuvioTheme {
+                AppearanceThemePicker(
+                    isTablet = false,
+                    selectedTheme = AppTheme.CRIMSON,
+                    onThemeSelected = { selectedTheme = it },
+                    vipUnlockedOverride = false,
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText("• VIP", substring = true)[0].performClick()
+        assertEquals(null, selectedTheme)
+        composeRule.onNode(hasText("Recompensa 50% OFF", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun appIconPicker_locksExtraIconsUntil50PercentUnlocked() {
+        var pickedIcon: AppIconOption? = null
+
+        composeRule.setContent {
+            NuvioTheme {
+                AppIconPicker(
+                    isTablet = true,
+                    state = AppIconSettingsState(selected = AppIconOption.ORIGINAL),
+                    vipUnlocked = false,
+                    onSelected = { pickedIcon = it },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNode(hasText("Os 5 ícones extras são uma recompensa automática de 50% OFF", substring = true))
+            .assertIsDisplayed()
+        composeRule.onAllNodesWithText("• VIP", substring = true)[0].performClick()
+        assertEquals(null, pickedIcon)
     }
 }

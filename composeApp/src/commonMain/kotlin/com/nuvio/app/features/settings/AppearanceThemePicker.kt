@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,11 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,13 +32,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NuvioTokens
@@ -44,6 +51,7 @@ import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.availableAppThemes
+import com.nuvio.app.features.membership.isVipRewardTheme
 import com.nuvio.app.features.profiles.ProfileRepository
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_selected
@@ -55,16 +63,20 @@ internal fun AppearanceThemePicker(
     isTablet: Boolean,
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
+    vipUnlockedOverride: Boolean? = null,
 ) {
     val memberAccess by remember {
         MemberAccessRepository.ensureStarted()
         MemberAccessRepository.access
     }.collectAsStateWithLifecycle()
+    val hostSession by AuthRepository.hostSession.collectAsStateWithLifecycle()
     val customColors by ThemeSettingsRepository.customThemeColors.collectAsStateWithLifecycle()
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val profileId = profileState.activeProfile?.profileIndex
-    val gradientEnabled = memberAccess.tier != null
+    val vipUnlocked = vipUnlockedOverride ?: (memberAccess.tier != null || hostSession?.vipUnlocked == true)
+    val gradientEnabled = vipUnlocked
     var showEditor by rememberSaveable(profileId, gradientEnabled) { mutableStateOf(false) }
+    var lockedNoticeVisible by remember { mutableStateOf(false) }
     val themes = availableAppThemes(memberAccess.entitlements)
     val themeSpacing = if (isTablet) NuvioTokens.Space.s16 else NuvioTokens.Space.s12
     BoxWithConstraints(
@@ -80,18 +92,40 @@ internal fun AppearanceThemePicker(
         val themeColumns = ((maxWidth + themeSpacing) / (minThemeCellWidth + themeSpacing))
             .toInt().coerceIn(1, preferredColumns)
         Column(verticalArrangement = Arrangement.spacedBy(themeSpacing)) {
+            if (lockedNoticeVisible && !vipUnlocked) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF1E3A8A).copy(alpha = 0.28f),
+                    border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f)),
+                ) {
+                    Text(
+                        text = "🔒 Recompensa 50% OFF: indique 1 amigo ou aplique um código na aba Indicar para liberar todos os 5 temas VIP e o editor de cores personalizadas com degradê.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFDBEAFE),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+            }
             themes.chunked(themeColumns).forEach { rowThemes ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(themeSpacing),
                 ) {
                     rowThemes.forEach { theme ->
+                        val isLocked = !vipUnlocked && isVipRewardTheme(theme)
                         ThemeChip(
                             theme = theme,
                             customColors = customColors,
                             isSelected = theme == selectedTheme,
+                            isLocked = isLocked,
                             onClick = {
-                                if (theme == AppTheme.CUSTOM) showEditor = true else onThemeSelected(theme)
+                                if (isLocked) {
+                                    lockedNoticeVisible = true
+                                } else {
+                                    lockedNoticeVisible = false
+                                    if (theme == AppTheme.CUSTOM) showEditor = true else onThemeSelected(theme)
+                                }
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -101,7 +135,7 @@ internal fun AppearanceThemePicker(
             }
         }
     }
-    if (showEditor) {
+    if (showEditor && vipUnlocked) {
         CustomThemeEditor(
             initialColors = customColors,
             allowGradient = gradientEnabled,
@@ -116,6 +150,7 @@ private fun ThemeChip(
     theme: AppTheme,
     customColors: CustomThemeColors,
     isSelected: Boolean,
+    isLocked: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -139,10 +174,18 @@ private fun ThemeChip(
                 modifier = Modifier
                     .size(NuvioTokens.Space.s40 + NuvioTokens.Space.s4)
                     .clip(CircleShape)
+                    .alpha(if (isLocked) 0.55f else 1f)
                     .background(palette.accentBrush()),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isSelected || theme == AppTheme.CUSTOM) {
+                if (isLocked) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "VIP 50% OFF",
+                        tint = Color.White,
+                        modifier = Modifier.size(NuvioTokens.Space.s18),
+                    )
+                } else if (isSelected || theme == AppTheme.CUSTOM) {
                     Icon(
                         imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Edit,
                         contentDescription = stringResource(
@@ -156,7 +199,7 @@ private fun ThemeChip(
         }
         Spacer(Modifier.height(NuvioTokens.Space.s6))
         Text(
-            text = stringResource(theme.labelRes),
+            text = if (isLocked) "${stringResource(theme.labelRes)} • VIP" else stringResource(theme.labelRes),
             style = MaterialTheme.typography.labelMedium,
             color = if (isSelected) tokens.colors.textPrimary else tokens.colors.textSecondary,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,

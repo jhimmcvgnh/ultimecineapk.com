@@ -3,6 +3,10 @@ package com.nuvio.app.core.auth
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
+import com.nuvio.app.features.addons.ADULT_VIP_ADDON_URLS
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AdultContentPolicy
+import com.nuvio.app.features.membership.MemberAccessRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -137,19 +141,20 @@ object AuthRepository {
                             ?: saved?.email.orEmpty()
                         if (!validateRemoteSession(userId, email, forceEntitlementCheck = saved?.isTrial == true)) return@collect
                         val latestSaved = CineSessionPersistence.loadHostSession()
+                        val baseSaved = latestSaved ?: saved
                         explicitSignOutRequested = false
-                        CineSessionPersistence.saveHostSession(
-                            SavedHostSession(
-                                userId = userId,
-                                email = email,
-                                accessToken = status.session.accessToken.ifBlank { latestSaved?.accessToken ?: saved?.accessToken.orEmpty() },
-                                refreshToken = status.session.refreshToken.ifBlank { latestSaved?.refreshToken ?: saved?.refreshToken.orEmpty() },
-                                paidVerified = true,
-                                isTrial = latestSaved?.isTrial ?: saved?.isTrial ?: false,
-                                trialExpiresAtEpochMs = latestSaved?.trialExpiresAtEpochMs ?: saved?.trialExpiresAtEpochMs,
-                                trialDaysRemaining = latestSaved?.trialDaysRemaining ?: saved?.trialDaysRemaining ?: 0,
-                            ),
+                        val updatedSession = (baseSaved ?: SavedHostSession(userId = userId, email = email)).copy(
+                            userId = userId,
+                            email = email,
+                            accessToken = status.session.accessToken.ifBlank { baseSaved?.accessToken.orEmpty() },
+                            refreshToken = status.session.refreshToken.ifBlank { baseSaved?.refreshToken.orEmpty() },
+                            paidVerified = true,
+                            isTrial = baseSaved?.isTrial ?: false,
+                            trialExpiresAtEpochMs = baseSaved?.trialExpiresAtEpochMs,
+                            trialDaysRemaining = baseSaved?.trialDaysRemaining ?: 0,
                         )
+                        CineSessionPersistence.saveHostSession(updatedSession)
+                        _hostSession.value = updatedSession
                         _state.value = AuthState.Authenticated(
                             userId = userId,
                             email = email,
@@ -206,18 +211,15 @@ object AuthRepository {
             val email = supaSession.user?.email?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
                 ?: saved?.email.orEmpty()
             if (uid.isNotBlank() && email.isNotBlank()) {
-                CineSessionPersistence.saveHostSession(
-                    SavedHostSession(
-                        userId = uid,
-                        email = email,
-                        accessToken = supaSession.accessToken,
-                        refreshToken = supaSession.refreshToken.ifBlank { saved?.refreshToken.orEmpty() },
-                        paidVerified = true,
-                        isTrial = saved?.isTrial ?: false,
-                        trialExpiresAtEpochMs = saved?.trialExpiresAtEpochMs,
-                        trialDaysRemaining = saved?.trialDaysRemaining ?: 0,
-                    ),
+                val updatedSession = (saved ?: SavedHostSession(userId = uid, email = email)).copy(
+                    userId = uid,
+                    email = email,
+                    accessToken = supaSession.accessToken,
+                    refreshToken = supaSession.refreshToken.ifBlank { saved?.refreshToken.orEmpty() },
+                    paidVerified = true,
                 )
+                CineSessionPersistence.saveHostSession(updatedSession)
+                _hostSession.value = updatedSession
             }
             return supaSession.accessToken
         }
@@ -314,6 +316,13 @@ object AuthRepository {
                 return false
             }
             if (saved != null && saved.email.equals(email, ignoreCase = true)) {
+                val nextVip = info.vipUnlocked || saved.vipUnlocked
+                val nextAgeVerified = nextVip && (info.age18Verified || saved.age18Verified)
+                val nextAdultEnabled = when {
+                    !nextAgeVerified -> false
+                    !saved.age18Verified && info.age18Verified -> true
+                    else -> saved.adultContentEnabled
+                }
                 val refreshedSession = saved.copy(
                     isTrial = info.isTrial && !info.isPaid,
                     trialExpiresAtEpochMs = info.trialExpiresAtMs,
@@ -322,14 +331,18 @@ object AuthRepository {
                     referredByCode = info.referredByCode ?: saved.referredByCode,
                     referralUsesCount = maxOf(info.referralUsesCount, saved.referralUsesCount),
                     discountPercent = maxOf(info.discountPercent, saved.discountPercent),
-                    vipUnlocked = info.vipUnlocked || saved.vipUnlocked,
+                    vipUnlocked = nextVip,
                     upsellUnlocked = info.upsellUnlocked || saved.upsellUnlocked,
                     maxProfiles = maxOf(info.maxProfiles, saved.maxProfiles),
+                    maxScreens = maxOf(info.maxScreens, saved.maxScreens, if (nextVip) 6 else 2),
+                    age18Verified = nextAgeVerified,
+                    adultContentEnabled = nextAdultEnabled,
                     effectiveAmount = info.effectiveAmount,
                     formattedEffectiveAmount = info.formattedEffectiveAmount,
                 )
                 CineSessionPersistence.saveHostSession(refreshedSession)
                 _hostSession.value = refreshedSession
+                AddonRepository.syncAdultVipAddons(AdultContentPolicy.isAdultUnlocked(refreshedSession))
             }
             validatedRemoteUserId = userId
         }
@@ -368,6 +381,8 @@ object AuthRepository {
             ?: backend.refreshToken.orEmpty()
 
         validatedRemoteUserId = userId
+        val nextVip = backend.user.vipUnlocked
+        val nextAgeVerified = nextVip && backend.user.age18Verified
         val newSession = SavedHostSession(
             userId = userId,
             email = finalEmail,
@@ -381,14 +396,19 @@ object AuthRepository {
             referredByCode = backend.user.referredByCode,
             referralUsesCount = backend.user.referralUsesCount,
             discountPercent = backend.user.discountPercent,
-            vipUnlocked = backend.user.vipUnlocked,
+            vipUnlocked = nextVip,
             upsellUnlocked = backend.user.upsellUnlocked,
             maxProfiles = backend.user.maxProfiles,
+            maxScreens = maxOf(backend.user.maxScreens, if (nextVip) 6 else 2),
+            age18Verified = nextAgeVerified,
+            adultContentEnabled = nextAgeVerified,
             effectiveAmount = backend.user.effectiveAmount,
             formattedEffectiveAmount = backend.user.formattedEffectiveAmount,
         )
         CineSessionPersistence.saveHostSession(newSession)
         _hostSession.value = newSession
+        AddonRepository.syncAdultVipAddons(AdultContentPolicy.isAdultUnlocked(newSession))
+        MemberAccessRepository.refresh()
         refreshDeviceTrialLock()
         CineSessionPersistence.clearPaymentState()
         if (isSignUp) {
@@ -474,6 +494,7 @@ object AuthRepository {
         val anonymousClear = runCatching { AuthStorage.clearAnonymousUserId() }
         CineSessionPersistence.clearHostSession()
         _hostSession.value = null
+        AddonRepository.syncAdultVipAddons(unlocked = false)
         CineSessionPersistence.clearPaymentState()
         validatedRemoteUserId = null
         val remoteSignOut = if (wasAnonymous) {
@@ -559,6 +580,7 @@ object AuthRepository {
         AuthStorage.clearAnonymousUserId()
         CineSessionPersistence.clearHostSession()
         _hostSession.value = null
+        AddonRepository.syncAdultVipAddons(unlocked = false)
         validatedRemoteUserId = null
         runCatching {
             SupabaseProvider.client.auth.clearSession()
@@ -578,6 +600,7 @@ object AuthRepository {
         SupabaseProvider.client.auth.signOut()
         CineSessionPersistence.clearHostSession()
         _hostSession.value = null
+        AddonRepository.syncAdultVipAddons(unlocked = false)
         CineSessionPersistence.clearPaymentState()
         validatedRemoteUserId = null
         try {
@@ -603,6 +626,13 @@ object AuthRepository {
         val check = CineAuthClient.checkEmail(authEmail).getOrThrow()
         refreshDeviceTrialLock()
         if (currentSession != null) {
+            val nextVip = check.vipUnlocked || currentSession.vipUnlocked
+            val nextAgeVerified = nextVip && (check.age18Verified || currentSession.age18Verified)
+            val nextAdultEnabled = when {
+                !nextAgeVerified -> false
+                !currentSession.age18Verified && check.age18Verified -> true
+                else -> currentSession.adultContentEnabled
+            }
             val updated = currentSession.copy(
                 isTrial = check.isTrial && !check.isPaid,
                 trialExpiresAtEpochMs = check.trialExpiresAtMs,
@@ -611,14 +641,19 @@ object AuthRepository {
                 referredByCode = check.referredByCode ?: currentSession.referredByCode,
                 referralUsesCount = maxOf(check.referralUsesCount, currentSession.referralUsesCount),
                 discountPercent = maxOf(check.discountPercent, currentSession.discountPercent),
-                vipUnlocked = check.vipUnlocked || currentSession.vipUnlocked,
+                vipUnlocked = nextVip,
                 upsellUnlocked = check.upsellUnlocked || currentSession.upsellUnlocked,
                 maxProfiles = maxOf(check.maxProfiles, currentSession.maxProfiles),
+                maxScreens = maxOf(check.maxScreens, currentSession.maxScreens, if (nextVip) 6 else 2),
+                age18Verified = nextAgeVerified,
+                adultContentEnabled = nextAdultEnabled,
                 effectiveAmount = check.effectiveAmount,
                 formattedEffectiveAmount = check.formattedEffectiveAmount,
             )
             CineSessionPersistence.saveHostSession(updated)
             _hostSession.value = updated
+            AddonRepository.syncAdultVipAddons(AdultContentPolicy.isAdultUnlocked(updated))
+            MemberAccessRepository.refresh()
             updated
         } else {
             null
@@ -632,22 +667,77 @@ object AuthRepository {
             ?: throw IllegalStateException("Faça login para aplicar o código de indicação.")
         val res = CineAuthClient.applyReferralCode(code = code, email = email).getOrThrow()
         if (currentSession != null) {
+            val nextVip = res.vipUnlocked || currentSession.vipUnlocked
+            val nextAgeVerified = nextVip && (res.age18Verified || currentSession.age18Verified)
             val updated = currentSession.copy(
                 referralCode = res.referralCode ?: currentSession.referralCode,
                 referredByCode = res.referredByCode ?: res.code,
                 referralUsesCount = maxOf(res.referralUsesCount, currentSession.referralUsesCount),
                 discountPercent = maxOf(res.discountPercent, currentSession.discountPercent),
-                vipUnlocked = res.vipUnlocked || currentSession.vipUnlocked,
+                vipUnlocked = nextVip,
                 maxProfiles = maxOf(res.maxProfiles, currentSession.maxProfiles),
+                maxScreens = maxOf(res.maxScreens, currentSession.maxScreens, if (nextVip) 6 else 2),
+                age18Verified = nextAgeVerified,
+                adultContentEnabled = if (nextAgeVerified) currentSession.adultContentEnabled else false,
                 effectiveAmount = res.effectiveAmount,
                 formattedEffectiveAmount = res.formattedEffectiveAmount,
             )
             CineSessionPersistence.saveHostSession(updated)
             _hostSession.value = updated
+            MemberAccessRepository.refresh()
         }
         CineAuthClient.checkEmail(email)
         refreshDeviceTrialLock()
         res.message
+    }
+
+    internal suspend fun verifyAge18WithCpf(
+        cpf: String,
+        day: Int,
+        month: Int,
+        year: Int,
+    ): Result<String> = runCatching {
+        val currentSession = CineSessionPersistence.loadHostSession() ?: _hostSession.value
+            ?: throw IllegalStateException("Faça login na sua conta para verificar a idade (+18).")
+        if (!currentSession.vipUnlocked) {
+            throw CineAuthException(
+                code = "VIP_REQUIRED",
+                message = "Os addons +18 são uma recompensa exclusiva para quem ativou o código 50% OFF (indicação).",
+            )
+        }
+        val res = CineAuthClient.verifyAge18WithCpf(
+            email = currentSession.email,
+            cpf = cpf,
+            day = day,
+            month = month,
+            year = year,
+            accessToken = currentAccessToken(),
+        ).getOrThrow()
+
+        // Zero retenção: jamais persistimos CPF ou data de nascimento; apenas a flag age18Verified = true
+        val updated = currentSession.copy(
+            age18Verified = true,
+            adultContentEnabled = true,
+            maxScreens = maxOf(res.maxScreens, currentSession.maxScreens, 6),
+        )
+        CineSessionPersistence.saveHostSession(updated)
+        _hostSession.value = updated
+        AddonRepository.syncAdultVipAddons(
+            unlocked = true,
+            adultUrls = res.adultAddons.ifEmpty { ADULT_VIP_ADDON_URLS },
+        )
+        MemberAccessRepository.refresh()
+        res.message
+    }
+
+    internal fun setAdultContentEnabled(enabled: Boolean): Boolean {
+        val currentSession = CineSessionPersistence.loadHostSession() ?: _hostSession.value ?: return false
+        val effectiveEnabled = enabled && currentSession.vipUnlocked && currentSession.age18Verified
+        val updated = currentSession.copy(adultContentEnabled = effectiveEnabled)
+        CineSessionPersistence.saveHostSession(updated)
+        _hostSession.value = updated
+        AddonRepository.syncAdultVipAddons(unlocked = effectiveEnabled)
+        return effectiveEnabled
     }
 
     private fun isExplicitMissingAccountError(error: Throwable): Boolean {

@@ -89,8 +89,12 @@ internal fun List<ManagedAddon>.toOverview(): AddonOverview =
         totalCatalogs = filter { it.enabled }.sumOf { it.manifest?.catalogs?.size ?: 0 },
     )
 
-internal fun List<ManagedAddon>.enabledAddons(): List<ManagedAddon> =
-    filter { it.enabled }
+internal fun List<ManagedAddon>.enabledAddons(): List<ManagedAddon> {
+    val adultUnlocked = AdultContentPolicy.isAdultUnlocked()
+    return filter { addon ->
+        addon.enabled && (adultUnlocked || !AdultContentPolicy.isAdultAddon(addon))
+    }
+}
 
 internal fun List<ManagedAddon>.hasPendingEnabledManifests(): Boolean =
     any { addon -> addon.enabled && addon.isRefreshing }

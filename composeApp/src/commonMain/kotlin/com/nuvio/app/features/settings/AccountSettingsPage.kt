@@ -162,15 +162,38 @@ private fun AccountSettingsBody(
                             valueColor = if (session.discountPercent >= 50) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        val screensLimit = if (session.vipUnlocked) maxOf(session.maxScreens, planInfo.vipMaxScreens) else planInfo.standardMaxScreens
                         AccountInfoRow(
-                            label = "Benefícios VIP",
+                            label = "Telas Simultâneas",
                             value = if (session.vipUnlocked) {
-                                "✓ Liberado (até ${session.maxProfiles} perfis + Temas VIP)"
+                                "✓ Até $screensLimit telas (VIP 50% OFF)"
+                            } else {
+                                "Até $screensLimit telas (VIP libera ${planInfo.vipMaxScreens})"
+                            },
+                            valueColor = if (session.vipUnlocked) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AccountInfoRow(
+                            label = "Recompensas 50% OFF",
+                            value = if (session.vipUnlocked) {
+                                "✓ ${session.maxProfiles} perfis • 6 ícones • Temas VIP"
                             } else {
                                 "Indique 1 amigo p/ liberar"
                             },
                             valueColor = if (session.vipUnlocked) Color(0xFF60A5FA) else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (session.vipUnlocked) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AccountInfoRow(
+                                label = "Addons +18 (CPF)",
+                                value = if (session.age18Verified) {
+                                    if (session.adultContentEnabled) "✓ Verificado • 3 addons ativos" else "✓ Verificado • Oculto"
+                                } else {
+                                    "Verificar idade na aba Indicar"
+                                },
+                                valueColor = if (session.age18Verified) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                            )
+                        }
                     }
                 }
                 else -> {

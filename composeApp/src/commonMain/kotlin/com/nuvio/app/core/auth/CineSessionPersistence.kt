@@ -21,6 +21,9 @@ internal data class SavedHostSession(
     val vipUnlocked: Boolean = false,
     val upsellUnlocked: Boolean = false,
     val maxProfiles: Int = 4,
+    val maxScreens: Int = 2,
+    val age18Verified: Boolean = false,
+    val adultContentEnabled: Boolean = false,
     val effectiveAmount: Double = 100.0,
     val formattedEffectiveAmount: String = "R$ 100,00",
 )

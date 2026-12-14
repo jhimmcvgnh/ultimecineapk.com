@@ -19,6 +19,9 @@ fun availableAppThemes(entitlements: CosmeticEntitlements): List<AppTheme> {
     return listOf(AppTheme.CRIMSON, AppTheme.GOLD) + supporterThemes.keys.filter { it != AppTheme.GOLD } + AppTheme.CUSTOM + standardThemes.filter { it != AppTheme.CRIMSON }
 }
 
+fun isVipRewardTheme(theme: AppTheme): Boolean =
+    theme in supporterThemes || theme == AppTheme.CUSTOM
+
 fun resolveAppTheme(
     selectedTheme: AppTheme?,
     entitlements: CosmeticEntitlements,

@@ -30,6 +30,9 @@ internal enum class AppIconOption(
     ),
     ;
 
+    val isVipReward: Boolean
+        get() = this != ORIGINAL
+
     companion object {
         fun fromPlatformName(name: String?): AppIconOption =
             entries.firstOrNull { it.platformName == name } ?: ORIGINAL

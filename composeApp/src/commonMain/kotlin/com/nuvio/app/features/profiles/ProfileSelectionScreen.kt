@@ -195,12 +195,13 @@ fun ProfileSelectionScreen(
 
                 val vipUnlocked = hostSession?.vipUnlocked == true || memberAccess.tier != null
                 val maxAllowedProfiles = allowedMaxProfiles(vipUnlocked, profileState.profiles.size)
+                val maxScreens = if (vipUnlocked) maxOf(hostSession?.maxScreens ?: 6, 6) else 2
                 val subtitleText = buildString {
-                    append("Conta Host ativa (${profileState.profiles.size}/$maxAllowedProfiles perfis)")
+                    append("Conta Host ativa (${profileState.profiles.size}/$maxAllowedProfiles perfis • até $maxScreens telas)")
                     if (vipUnlocked) {
-                        append(" • VIP Liberado")
+                        append(" • VIP 50% OFF Liberado")
                     } else {
-                        append(" • Indique 1 amigo p/ 50% OFF + até $VIP_MAX_PROFILES perfis VIP")
+                        append(" • Indique 1 amigo p/ 50% OFF + 6 telas + $VIP_MAX_PROFILES perfis + Ícones/Temas VIP")
                     }
                 }
                 Text(
